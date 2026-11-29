@@ -204,5 +204,61 @@ class DefaultPrefetch(unittest.TestCase):
         self.page.set_viewport_size({'width':320,'height':640})
         self.assertLessEqual(self.page.locator('#offline-reading-status').bounding_box()['width'],296)
 
+    def test_guide_offline_badges_have_readable_contrast(self):
+        guides = ['index.html', 'Ultima5.html', 'Ultima6.html', 'Ultima7.html', 'AlQadim.html', 'Albion.html', 'StarcraftBWAPI.html']
+        for name in guides:
+            self.page.emulate_media(color_scheme='light')
+            self.visit(scope='guides', page=name)
+            for scheme in ['light', 'dark']:
+                self.page.emulate_media(color_scheme=scheme)
+                ratios = self.page.evaluate('''() => {
+                    const el = document.getElementById('offline-reading-status');
+                    const cs = getComputedStyle(el);
+                    const bs = getComputedStyle(document.body);
+                    const toRgba = (cssColor) => {
+                        const c = document.createElement('canvas');
+                        c.width = 1; c.height = 1;
+                        const ctx = c.getContext('2d');
+                        ctx.fillStyle = cssColor;
+                        ctx.fillRect(0, 0, 1, 1);
+                        const d = ctx.getImageData(0, 0, 1, 1).data;
+                        return [d[0], d[1], d[2], d[3] / 255];
+                    };
+                    const composite = (fg, bg) => {
+                        const a = fg[3];
+                        return [
+                            fg[0] * a + bg[0] * (1 - a),
+                            fg[1] * a + bg[1] * (1 - a),
+                            fg[2] * a + bg[2] * (1 - a),
+                            1
+                        ];
+                    };
+                    const luminance = (rgb) => {
+                        const ch = rgb.slice(0, 3).map(v => {
+                            const s = v / 255;
+                            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+                        });
+                        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+                    };
+                    const contrast = (c1, c2) => {
+                        const l1 = luminance(c1), l2 = luminance(c2);
+                        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                    };
+                    const fg = toRgba(cs.color);
+                    const pillBg = toRgba(cs.backgroundColor);
+                    const bodyBg = toRgba(bs.backgroundColor);
+                    const results = {
+                        blackBackdrop: contrast(composite(fg, composite(pillBg, [0, 0, 0, 1])), composite(pillBg, [0, 0, 0, 1])),
+                        whiteBackdrop: contrast(composite(fg, composite(pillBg, [255, 255, 255, 1])), composite(pillBg, [255, 255, 255, 1])),
+                    };
+                    if (bodyBg[3] > 0) {
+                        const bg = composite(pillBg, composite(bodyBg, [255, 255, 255, 1]));
+                        results.bodyBackdrop = contrast(composite(fg, bg), bg);
+                    }
+                    return results;
+                }''')
+                for key, ratio in ratios.items():
+                    self.assertGreaterEqual(ratio, 4.5, f'{name} ({scheme}, {key}) contrast {ratio:.2f} < 4.5')
+
 
 if __name__=='__main__':unittest.main()

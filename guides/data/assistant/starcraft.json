@@ -415,11 +415,45 @@
               "internet for {N}",
               "internet connection for {N}",
               "internet to play {N}",
-              "internet to run {N}"
+              "internet to run {N}",
+              "can i play {N} offline",
+              "does {N} work offline",
+              "does {N} need internet",
+              "does {N} require internet",
+              "{N} need to be online",
+              "{N} requires online"
             ]
           },
           "gentle": "SCHNAIL needs internet only to log in; after that play runs over the local network.",
           "balanced": "An internet connection is needed only for the initial SCHNAIL login; play then runs over the local network."
+        },
+        {
+          "id": "remastered-support",
+          "relation": "use",
+          "selector": "#schnail-remastered",
+          "editions": [
+            "remastered",
+            "1.16.1"
+          ],
+          "answers": [
+            "explanation",
+            "hint",
+            "prerequisites",
+            "remedy"
+          ],
+          "gentle": "SCHNAIL supports StarCraft: Remastered (SC:R) through the client's Settings tab.",
+          "balanced": "SCHNAIL supports StarCraft: Remastered (SC:R) on Windows: open Settings in the SCHNAIL client, enable SC:R support, and point it to your Remastered folder if needed (BWAPI 4.4 bots only; periodic Battle.net login keeps HD graphics active).",
+          "standalone": {
+            "title": "SCHNAIL StarCraft: Remastered (SC:R) support",
+            "keepInParent": true,
+            "aliases": [
+              "SCHNAIL Remastered support",
+              "SCHNAIL Remastered",
+              "SCHNAIL SC:R",
+              "Remastered in SCHNAIL",
+              "SCHNAIL HD graphics"
+            ]
+          }
         },
         {
           "id": "website",
@@ -1380,6 +1414,33 @@
             "explanation",
             "hint"
           ]
+        },
+        {
+          "id": "remastered-options",
+          "relation": "comparison",
+          "editions": [
+            "remastered"
+          ],
+          "selector": "#remastered-options",
+          "answers": [
+            "explanation",
+            "hint",
+            "use"
+          ],
+          "gentle": "On StarCraft: Remastered (SC:R), you can use SCHNAIL (with SC:R enabled in Settings) or the Remastered SCM Map (Use Map Settings). BWAILauncher requires Brood War 1.16.1.",
+          "balanced": "On StarCraft: Remastered (SC:R), your two options are SCHNAIL (enable SC:R support in Settings for the most realistic BWAPI 4.4 AI; internet needed for initial login) and the Remastered SCM Map (no external launcher; Custom Game → Use Map Settings; limited maps). BWAILauncher requires a separate 1.16.1 install.",
+          "standalone": {
+            "title": "StarCraft: Remastered AI options",
+            "keepInParent": false,
+            "aliases": [
+              "options",
+              "choices",
+              "options for Remastered",
+              "options for SC:R",
+              "Remastered AI options",
+              "Remastered AI choices"
+            ]
+          }
         }
       ],
       "kind": "qa"

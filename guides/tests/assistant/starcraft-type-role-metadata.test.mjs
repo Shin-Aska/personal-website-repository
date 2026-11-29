@@ -13,12 +13,18 @@ const fact = name => knowledge.facts.find(value => value.id === `starcraft:knowl
 
 test('StarCraft role metadata preserves all 70 encoded documents and protected source fields', () => {
     assert.deepEqual(knowledge.issues, []);
-    assert.equal(manifest.facts.length, 70);
+    const originalFacts = manifest.facts.slice(0, 70);
+    assert.equal(originalFacts.length, 70);
+    assert.deepEqual(manifest.facts.slice(70).map(value => value.id), [
+        'starcraft:knowledge:remastered-options',
+        'starcraft:knowledge:schnail-remastered-setup',
+        'starcraft:knowledge:schnail-remastered-compatibility'
+    ]);
     const catalog = read('../../data/assistant/knowledge/starcraft-embeddings.json');
     assert.deepEqual(manifest.facts.map(value => ({factId:value.id,text:knowledgeDocument(value)})),
         catalog.documents.map(({factId,text}) => ({factId,text})));
     const fields = ['id','subject','facet','aliases','text','witness','source','sourceRecordId','docstrings','researchWitness'];
-    const projection = manifest.facts.map(value => Object.fromEntries(fields.filter(key => key in value)
+    const projection = originalFacts.map(value => Object.fromEntries(fields.filter(key => key in value)
         .map(key => [key,value[key]])));
     assert.equal(createHash('sha256').update(JSON.stringify(projection)).digest('hex'),
         '354aba20f9c0ad7815e4128251402d5d5a505b1d73ef9f8cddff8d8956d7a52e');

@@ -143,7 +143,7 @@ const INTENTS = [
     ['remedy', /\b(?:is|are|keeps?|keep|started|starts) (?:\S+ ){0,2}(?:deleting|blocking|blocked|quarantining|quarantined|crashing|freezing|failing|erroring)\b|\b(?:crash(?:es|ed)?|freez(?:es|ing)|froze|fails?|failed|errors?|broken|not (?:loading|loaded|working|detected|starting|launching|responding))\b|\bwon't (?:load|start|launch|run|work)\b/],
     ['remedy', /\bwhat (?:if|happens if|(?:do|should|can) i do (?:if|when|about))\b|\b(?:counter(?:ing|act)?|cure[sd]?|curing|remov(?:e|ing)|get rid of|prevent(?:ing)?|protect(?:ion)? (?:against|from)|resist(?:ing|ance)?|immun\w*|recover(?:y)? from|undo|break (?:the |a )?(?:charm|spell|curse)|revive|resurrect\w*|raise (?:the |a )?dead|bring (?:\S+ ){0,2}back|antidote|stop being|snap (?:\S+ )?out|wake|waking|awaken\w*|deal with being|treat(?:ment)?|fix|fixing|repair|troubleshoot\w*|resolve)\b/],
     ['prerequisites', /\b(?:do|does) (?:\S+ ){1,4}(?:need|require)s?\b|\b(?:prereq\w*|pre-req\w*|requirements?|required|requires|what do i need (?:for|before|to (?:enter|get into|access))|need(?:ed)? (?:before|to (?:enter|get into))|allowed (?:in|into))\b/],
-    ['combat', /\b(?:keeps? (?:killing|beating|destroying) me|keep dying|dying to|die to|died to|killed by|(?:kills|killing) me|fight|fighting|defeat|defeating|kill|killing|beat|beating|battle|battling|(?:how (?:do|can|could|should) (?:i|we) |to )(?:destroy|banish)|weakness(?:es)?|weak (?:to|against)|vulnerab\w*|tactics?|strateg(?:y|ies) (?:for|against|vs)|deal with|(?:take|taking|took) (?:down|out)|threat(?: level)?|danger(?: level)?|how dangerous)\b/],
+    ['combat', /\b(?:keeps? (?:killing|beating|destroying) me|keep dying|dying to|die to|died to|killed by|(?:kills|killing) me|fight|fighting|defeat|defeating|kill|killing|beat|beating|battle(?!\.net)|battling|(?:how (?:do|can|could|should) (?:i|we) |to )(?:destroy|banish)|weakness(?:es)?|weak (?:to|against)|vulnerab\w*|tactics?|strateg(?:y|ies) (?:for|against|vs)|deal with|(?:take|taking|took) (?:down|out)|threat(?: level)?|danger(?: level)?|how dangerous)\b/],
     ['hint', /\b(?:get(?:ting)? (?:past|through|around|by|out|outside)|hide|hiding|conceal|smuggle|smuggling|leave|leaving|exit|bypass|sneak (?:past|by|through|in)|survive|escape|solve)\b/],
     ['hint', /\bhow (?:do|can|could|should|would) (?:i|we) (?:do|pass|clear|tackle|handle|start|begin|get through|work through|go about(?! (?:recruit|hir|buy|purchas|get|obtain|acquir|learn|download|find|reach|locat))|approach)\b|\bwhat(?:'s| is)? (?:next|now)\b|\bnow what\b|\bwhat (?:should|do|can|must) i do\b(?! with)/],
     ['acquisition', /\b(?:farm|farming|grind|grinding|boost|boosting|increase|increasing|learn|learning|teach|teaches|taught|who (?:makes|made|crafts|crafted|forged|teaches|trains)|buy|buying|purchase|purchasing|recruit|recruiting|hire|download|downloading|sell|sells|sold|costs?|price|how much (?:is|are|does|do|would|will|for|money|gold)|join (?:me|my|the|us)|to join)\b/],
@@ -191,6 +191,8 @@ const OTHER_EDITIONS = ['albion online', 'serpent isle', 'forge of virtue', 'rem
     'starcraft ii', 'starcraft 2', 'sc2', 'enhanced edition', 'definitive edition', 'special edition', 'remake',
     'ms-dos', 'dos', 'pc', 'amiga', 'snes', 'super nintendo', 'nes', 'fm towns', 'pc-98', 'c64', 'commodore 64',
     'apple ii', 'atari st', 'sega cd', 'playstation', 'gog', 'exult'];
+
+export const starcraftEditionKey = value => normalize(value).replace(/^(?:starcraft(?::\s*| )remastered|sc:?r)$/, 'remastered');
 
 const PRONOUN = /\b(?:it|its|it's|itself|he|him|his|she|her|they|them|their|there)\b/;
 const DEMONSTRATIVE = /(?:(\S+)\s+)?\b(?:that|this)\b(?:\s+(\S+))?/g;
@@ -648,6 +650,7 @@ export function parse(text, { editions = [], names = [] } = {}) {
     if (context.length && context.length < parts.length) {
         const named = [...new Set(context.flatMap(part => part.editions))];
         parts = parts.filter(part => !part.editionContext).map(part => ({ ...part, editions: [...new Set([...part.editions, ...named])] }));
+        if (!parts.some(part => part.report)) base.correction = false;
     }
     return { ...base, parts: sourced(parts.slice(0, MAX_PARTS)), tooMany: parts.length > MAX_PARTS, intent: parts[0]?.intent || null };
 }

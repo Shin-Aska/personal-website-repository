@@ -2,7 +2,7 @@
 // authored evidence indexes, never facts inferred from names occurring together.
 import { authorize } from './policy.js';
 import { normalize, tokens, kindGroup, isCommonWord } from './retrieval.js';
-import { parse, SCAFFOLD, playerStateQuestion, sourceQuestionParts } from './language.js';
+import { parse, SCAFFOLD, playerStateQuestion, sourceQuestionParts, starcraftEditionKey } from './language.js';
 import {buildSourceFieldIndex} from './source-field-index.js';
 import {parseSourceRequestFrame} from './request-frame.js';
 import {planSourceFields,sourceFieldScopeAllows,resolveSourceFrameIdentity} from './source-field-router.js';
@@ -53,6 +53,9 @@ const FACET_RELATIONS = {
     , objective: 'hint'
 };
 const normalizedSource = source => source && ({ file: source.file, locator: source.locator, review: source.review });
+const REMASTERED_OPTIONS = 'starcraft:ai-options:remastered-options';
+const SCHNAIL_REMASTERED = 'starcraft:schnail:remastered-support';
+const isRemasteredPassage = fact => fact.sourceRecordId === REMASTERED_OPTIONS || fact.sourceRecordId === SCHNAIL_REMASTERED;
 export const knowledgeDocument = fact => `${fact.subject}. ${fact.facet}. ${(fact.aliases || []).join(', ')}. ${fact.text}`.slice(0, 2000);
 export function attachKnowledgeEmbeddings(knowledge, catalog, profile) {
     if (catalog?.schemaVersion !== 1 || catalog.gameId !== knowledge.gameId || catalog.dimensions !== 384
@@ -141,10 +144,14 @@ export function buildKnowledge(gameId, baseRecords, manifest) {
         const source = { ...copy(fact.source), index: { file: `guides/data/assistant/knowledge/${gameId}.json`,
             locator: `facts[${index}]`, review: 'authored-index' } };
         const relation = FACET_RELATIONS[fact.facet] || 'explanation';
+        // The SCHNAIL passage mentions both releases, but its constraints on
+        // bots, platforms and graphics only apply to SC:R.
+        const editions = isRemasteredPassage(fact) && fact.editions?.length
+            ? fact.editions : [...(witness?.editions || []), ...(fact.editions || [])];
         const record = { id, entityId, title: entity.name, aliases: [...new Set([entity.name, ...entity.aliases])],
             kind: relation === 'prerequisites' ? 'setup' : entity.kind, subjectKind: entity.kind,
             relation, scope: 'reference', minSpoiler: 'direct', requires: null,
-            editions: [...new Set([...(witness?.editions || []), ...(fact.editions || [])])],
+            editions: [...new Set(editions)],
             conflict: Boolean(fact.conflict || witness?.conflict), variants: { direct: { text: fact.text } }, source };
         const resources = (fact.links || []).filter(link => nonempty(link.label) && urlOK(link.url));
         const compiled = { ...copy(fact), id: fact.id, entityId, recordId: id, record,
@@ -242,6 +249,8 @@ const word = value => {
     return stems.get(base) || base.replace(/s$/, '');
 };
 const words = value => [...new Set(tokens(value).map(word))];
+const isEmbedding = vector => Array.isArray(vector) && vector.length === 384 && vector.every(Number.isFinite);
+const similarityTo = (fact, embedding) => fact.vector?.reduce((sum, value, index) => sum + value * embedding[index], 0) ?? 0;
 const QUESTION_WORDS = new Set(('happen happens happening outcome report reporting complete finish start end enter leave ' +
     'stand means mean abbreviation role strength strengths limitation limitations limit limits benefit benefits downside downsides ' +
     'documentation docs wiki support community server subreddit page linked link listed list recommendation recommend recommends ' +
@@ -257,6 +266,11 @@ const QUESTION_WORDS = new Set(('happen happens happening outcome report reporti
     'separate directly own initial first launch online offline just same another read developer development ' +
     'reviewed established specify specifies detect detectible matching additional resource resources').split(/\s+/).map(word));
 const QUESTION_SCAFFOLD = new Set([...SCAFFOLD].map(word));
+const OPTION_TOPICS = new Set(words('option choice alternative solution recommend recommendation suggest suggestion'));
+const OPTION_CUES = new Set([...OPTION_TOPICS, ...words('install pick choose anything something play ai')]);
+const OPTION_WORDS = new Set([...OPTION_CUES, ...words('opponent bot playing best decent solid sensible suitable reasonable worthwhile viable')]);
+const SCHNAIL_SETUP_WORDS = new Set(words('mode menu missing only show showing shows appear appearing display displayed visible listed detect detects detecting'));
+const SCHNAIL_COMPATIBILITY_WORDS = new Set(words('run running mac macos linux platform operating system visual visuals sprite sprites sign login'));
 const NAME_FILL=new Set(['a','an','the','of','for','in','at','on','by','from','with','and','or','to',
     'who','whose','what','where','when','why','how','which']);
 const hasPhrase = (text, phrase) => {
@@ -551,6 +565,7 @@ export function createKnowledgeRouter(knowledge) {
     const sourceContexts = knowledge.sourceContexts || [];
     const byFactId = new Map(facts.map(fact => [fact.id, fact]));
     const sourceById = new Map(knowledge.sourceRecords.map(record => [record.id, authorize(record, 'direct')]));
+    const editionPassages = new Set(knowledge.gameId === 'starcraft' ? facts.filter(isRemasteredPassage) : []);
     const vocabulary = new Set(facts.flatMap(fact => words([fact.subject, ...fact.aliases, fact.text].join(' '))));
     const compactNames = new Set([...entities.values()].flatMap(entity => [entity.name, ...entity.aliases].map(key)));
     const nameVocabulary = new Set([...entities.values()].flatMap(entity => [entity.name, ...entity.aliases].flatMap(words)));
@@ -684,7 +699,9 @@ export function createKnowledgeRouter(knowledge) {
             if (lead) return `${lead} ${subject}?`;
         }
         const object = objectReference(q);
-        return (id && entities.has(id) ? `${text}\nSubject: ${entities.get(id).name}` : String(text))
+        const original = String(text);
+        const query = editionPassages.size ? original.replace(/\bsc:?r\b/gi, 'StarCraft Remastered') : original;
+        return (id && entities.has(id) ? `${query}\nSubject: ${entities.get(id).name}` : query)
             + (object && object !== id ? `\nObject: ${entities.get(object).name}` : '');
     }
     function reply(selected, { target = null, subject = null, prefix = '', object = undefined, placeTarget = null, dedupeContained = false } = {}) {
@@ -889,6 +906,58 @@ export function createKnowledgeRouter(knowledge) {
             })));
         });
     }
+    function planRemasteredPassage(text, packet, embedding) {
+        if (!editionPassages.size || packet.blockReplay) return null;
+        const semantic = isEmbedding(embedding);
+        const parsed = parse(packet.scopeText || text), [part] = parsed.parts;
+        if (parsed.parts.length !== 1 || parsed.tooMany || parsed.hypothetical || parsed.correction
+            || part.report || part.story || part.editionContext) return null;
+        const { core } = part;
+        const editions = [...new Set([...parsed.editions, ...(packet.restrictions?.editions || [])].map(starcraftEditionKey))];
+        const remastered = editions.includes('remastered');
+        const guideOnly = Boolean(part.guideOnly || packet.restrictions?.guideOnly);
+        const editionWords = new Set([...editions.flatMap(words), 'starcraft']);
+        const query = words(core.replace(/\bbattle[ .-]?net\b/g, 'battle.net'));
+        const schnail = query.includes('schnail');
+        const negation = /\b(?:not|no|never|without|cannot|cant|dont|doesnt|isnt|wont)\b|\b\w+n't\b/.test(core);
+        const missingMode = /\b(?:see|find|show\w*|appear\w*|detect\w*|display\w*|visible|listed|missing)\b/.test(core)
+            && !/\b(?:without|never|unless)\b/.test(core);
+        const bundledModeOnly = missingMode && query.includes('only')
+            && (editions.includes('1.16.1') || query.includes('brood') && query.includes('war'));
+        // These are short requests about an edition or named client. Extra
+        // requirements (offline play, a named bot, an unsupported release)
+        // stay with the original readers and consultation.
+        const candidates = [];
+        for (const fact of editionPassages) {
+            if (!factEligible(fact, { guideOnly, editions })) continue;
+            const configuration = fact.facet === 'configuration';
+            const symptom = configuration && missingMode;
+            const options = fact.sourceRecordId === REMASTERED_OPTIONS;
+            if (negation && (options || !symptom)) continue;
+            const specific = options ? remastered && !schnail && query.some(term => OPTION_CUES.has(term))
+                : schnail && (remastered || (configuration
+                    ? query.includes('setting') || bundledModeOnly
+                    : query.some(term => ['hd', 'battle.net', '4.4'].includes(term))));
+            if (!specific) continue;
+            const proof = options ? OPTION_WORDS : new Set(words([fact.subject, ...fact.aliases, fact.text].join(' ')));
+            const wording = configuration ? SCHNAIL_SETUP_WORDS : SCHNAIL_COMPATIBILITY_WORDS;
+            const complete = query.every(term => editionWords.has(term) || proof.has(term) || QUESTION_SCAFFOLD.has(term)
+                || !options && wording.has(term) || symptom && /^(?:not|no|cant|dont|doesnt|isnt|wont|\w+n't)$/.test(term));
+            if (!complete) continue;
+            const similarity = semantic ? similarityTo(fact, embedding) : 0;
+            // An explicit options topic in the requested edition already
+            // identifies this passage. Use similarity for indirect wording.
+            const explicitOptions = options && query.some(term => OPTION_TOPICS.has(term));
+            if (explicitOptions || similarity >= 0.38) candidates.push({ fact, similarity });
+        }
+        candidates.sort((a, b) => b.similarity - a.similarity);
+        const best = candidates[0]?.fact;
+        if (!best) return null;
+        restriction = { guideOnly, editions: ['remastered'] };
+        lastFacet = best.facet;
+        return reply([best], { subject: best.entityId });
+    }
+
     function plan(text,packet={},opts={}){
         const contrastScope={guideOnly:Boolean(restriction?.guideOnly),editions:restriction?.editions || []};
         const contrastOptions={facts,entities,sourceRecords:[...sourceById.values()],isEligible:fact=>factEligible(fact,contrastScope)};
@@ -904,6 +973,8 @@ export function createKnowledgeRouter(knowledge) {
             lastFacet='method';
             return reply(reported,{subject:reported[0].entityId,prefix:'I cannot verify your game state. The guide gives these completion steps: '});
         }
+        const editionPassage = planRemasteredPassage(text, packet, opts.embedding);
+        if (editionPassage) return editionPassage;
         const boundary=planFrame(text,packet,{...opts,onlyDecline:true});if(boundary)return boundary;
         const before=checkpoint(),existing=planLegacy(text,packet,opts);
         const frame=resolveSourceFrameIdentity(parseSourceRequestFrame(text),knowledge);
@@ -1072,7 +1143,7 @@ export function createKnowledgeRouter(knowledge) {
             && /^(?:starcraft )?remastered$/i.test(softwareRequest.targetText || '')?editionKey(softwareRequest.targetText):null;
         const editions = [...new Set([...(fullParsed.editions || []), ...(restrictions.editions || []), ...(priorRestrictions?.editions || [])])]
             .filter(edition=>!comparedEdition || editionKey(edition)!==comparedEdition);
-        const eligible = fact => factEligible(fact, {guideOnly, editions});
+        const eligible = fact => !editionPassages.has(fact) && factEligible(fact, {guideOnly, editions});
         let available = facts.filter(eligible);
         const phaseRecords=[...sourceById.values()];
         const continuation=continuationAfterAcquisition(text,{facts:available,entities,sourceRecords:phaseRecords,isEligible:eligible});
@@ -1365,7 +1436,7 @@ export function createKnowledgeRouter(knowledge) {
                     ? [{ fact, matches: [], specificity: 0 }] : [];
             });
         }
-        const semantic = Array.isArray(opts.embedding) && opts.embedding.length === 384 && opts.embedding.every(Number.isFinite);
+        const semantic = isEmbedding(opts.embedding);
         propertyFacet=requestFacet(q,packet,group(selectedEntity));
         trace('subject', { selectedEntity, focus, lastFact, invalidated, guideOnly, editions,
             named: named.map(item => ({id:item.fact.id, specificity:item.specificity, matches:item.matches})),
@@ -1886,7 +1957,7 @@ export function createKnowledgeRouter(knowledge) {
             const exactFacet = fact.facet === facet || (facet === 'prerequisites' && fact.facet === 'requirement');
             const materialMissing = missing.filter(term => !QUESTION_WORDS.has(term) && !QUESTION_SCAFFOLD.has(term));
             const specificity = item.specificity;
-            const similarity = semantic && fact.vector ? fact.vector.reduce((sum, value, index) => sum + value * opts.embedding[index], 0) : 0;
+            const similarity = semantic ? similarityTo(fact, opts.embedding) : 0;
             const score = specificity + overlap.length + (exactFacet ? 2 : allowedFacets.includes(fact.facet) ? 1 : 0) + similarity * 100
                 + (selectedEntity === fact.entityId ? 8 : 0)
                 + (/^what (?:does|do) .+ do to .+$/.test(q) && ['effect','outcome'].includes(fact.facet) && fact.answerRelations.includes('outcome')?4:0)

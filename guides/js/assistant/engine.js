@@ -610,14 +610,16 @@ export function createAssistant({ gameId, records, getProgress, predicates = [],
     // The relationships this guide really has at the current ceiling, for menus that name no subject.
     const MENU_LABELS = [['location', 'location'], ['acquisition', 'acquisition'], ['use', 'use'], ['stats', 'stats'], ['combat', 'combat'],
         ['remedy', 'a counter or cure'], ['prerequisites', 'prerequisites'], ['hint', 'a hint']];
+    const menuLabelFor = (relation, label) => gameId === 'starcraft' && relation === 'remedy' ? 'troubleshooting' : label;
+    const offerLabelFor = (relation, label) => gameId === 'starcraft' && relation === 'remedy' ? 'how to troubleshoot it' : label;
     const whatMenu = () => {
-        const labels = MENU_LABELS.filter(([relation]) => visible.some(r => r.relation === relation || r.answers?.includes(relation))).map(([, label]) => label);
+        const labels = MENU_LABELS.filter(([relation]) => visible.some(r => r.relation === relation || r.answers?.includes(relation))).map(([relation, label]) => menuLabelFor(relation, label));
         return labels.length > 1 ? `${labels.slice(0, -1).join(', ')}, or ${labels.at(-1)}` : labels[0] || WHAT;
     };
     const helpReply = (lead = '') => result('clarify', `${lead}I answer questions from this guide's own text: where something is, how to get it, what it does, its stats, how to beat it, how to cure it, prerequisites and hints. Name a character, item, spell, monster or quest, for example “Where is …?” or “Tell me everything about …”. Ask “what spells are there?” for a list. I cannot chat freely or invent facts. Try: ${whatMenu()}.`);
     const offeredFor = (entityId, except) => {
         const own = visible.filter(r => r.entityId === entityId);
-        const labels = OFFERS.filter(([relation]) => relation !== except && own.some(r => relation === 'stats' ? r.relation === 'stats' : relates(r, relation))).map(([, label]) => label);
+        const labels = OFFERS.filter(([relation]) => relation !== except && own.some(r => relation === 'stats' ? r.relation === 'stats' : relates(r, relation))).map(([relation, label]) => offerLabelFor(relation, label));
         return labels.length ? labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}` : '';
     };
     // "What spell heals?": spells whose own entry states every effect word. Nothing is inferred from similar wording.
@@ -1444,9 +1446,19 @@ export function createAssistant({ gameId, records, getProgress, predicates = [],
             // "Antivirus blocking SCHNAIL" already contains the name SCHNAIL: the more specific subject wins.
             const holds = (m, o) => ` ${tokens(titleOf(m.id) || '').join(' ')} `.includes(` ${o.queryTerms.join(' ')} `);
             const specific = related.length > 1 && intent !== 'comparison' ? related.filter(m => related.some(o => o !== m && holds(m, o))) : [];
+            const editionSpecific = related.length > 1 && partEditions.length
+                ? related.filter(m => visible.some(r => r.entityId === m.id && supports(r)
+                    && r.editions.length === partEditions.length
+                    && partEditions.every(e => r.editions.map(normalize).includes(e))))
+                : [];
+            const generalDefault = related.length > 1 && !partEditions.length
+                ? related.filter(m => visible.some(r => r.entityId === m.id && supports(r) && r.general))
+                : [];
             if (related.length === 1) matched = related;
             else if (fitting.length === 1) matched = fitting;
             else if (specific.length === 1) matched = specific;
+            else if (editionSpecific.length === 1) matched = editionSpecific;
+            else if (generalDefault.length === 1) matched = generalDefault;
             // A comparison presents each subject's own documented pros and
             // cons; it never ranks them or invents a verdict.
             else if (intent === 'comparison' && related.length === matched.length && matched.length <= MAX_PARTS)
@@ -1864,8 +1876,11 @@ export function createAssistant({ gameId, records, getProgress, predicates = [],
                 part = { ...part, q: affirmed, core: affirmed, followUp: null };
             if (pendingFresh(c) && matched.length === 1 && c.pending.ids.includes(matched[0].id))
                 return choose(matched[0].id, opts, c, part, false);
-            // Only the name itself ("Dreamshield?"), not "How do I <name>?".
-            const bareName = matched.length === 1 && !remainder(part.followUp || part.core, matched[0].queryTerms)
+            // Only the name itself ("Dreamshield?"), not "How do I <name>?" or a multi-word standalone Q&A phrase.
+            const ownQa = matched.length === 1 && !part.followUp
+                ? visible.filter(r => r.entityId === matched[0].id) : [];
+            const standalonePhrase = ownQa.length === 1 && ownQa[0].kind === 'qa' && (matched[0].queryTerms?.length || 0) >= 3;
+            const bareName = !standalonePhrase && matched.length === 1 && !remainder(part.followUp || part.core, matched[0].queryTerms)
                 .split(' ').filter(t => t && !['and', 'also', 'then', 'so', 'ok', 'okay', 'what', 'about', 'how'].includes(t)).length;
             if (c.frame?.parts?.length && !part.pronoun && (part.followUp || bareName)) return followUp(part, matched, opts, c);
         }

@@ -2,7 +2,7 @@
 // the source engine remains responsible for facts, progress, choices and actions.
 import { authorize, level, LEVELS } from './policy.js';
 import { normalize, resolveEntities, tokens, kindGroup, closeSpelling, isCommonWord } from './retrieval.js';
-import { parse, materialTerms, detectMethod, GUIDE_SOURCE, MAX_PARTS, sourceQuestionParts, playerStateQuestion } from './language.js';
+import { parse, materialTerms, detectMethod, GUIDE_SOURCE, MAX_PARTS, sourceQuestionParts, playerStateQuestion, starcraftEditionKey } from './language.js';
 import { augmentSourceRecords, presentSourceReply, sourceFacetReply, presentKnowledgeDefinition, parseGuideCreditRequest, sourceGuideCreditReply } from './source-responses.js';
 import { createConsultation } from './consultation.js';
 import { createKnowledgeRouter } from './knowledge.js';
@@ -181,6 +181,35 @@ function matchEntities(text, list) {
         }
     }
     return [...candidates.values()].slice(0, 8);
+}
+
+function disambiguateStarcraftEdition(hits, records, editions) {
+    if (hits.length < 2 || hits.some(hit => hit.match !== 'exact')) return hits;
+    const candidates = hits.map(hit => ({ hit, records: records.filter(record => record.entityId === hit.id) }));
+    // Edition variants and their parent share a source scope. References to
+    // different tools still need to be resolved as separate subjects.
+    const scopes = new Set(candidates.flatMap(candidate => candidate.records.map(record => record.scope)));
+    if (scopes.size !== 1 || !scopes.values().next().value) return hits;
+    const requested = new Set(editions.map(starcraftEditionKey));
+    const coverage = record => new Set(record.editions.map(starcraftEditionKey));
+    if (requested.size) {
+        const compatible = candidates.filter(candidate => candidate.records.some(record => {
+            const supported = coverage(record);
+            return [...requested].every(edition => supported.has(edition));
+        }));
+        if (compatible.length === 1) return [compatible[0].hit];
+    }
+    const winners = candidates.filter(candidate => candidate.records.some(record => {
+        if (!requested.size) return record.general;
+        const supported = coverage(record);
+        return !record.general && supported.size === requested.size && [...requested].every(edition => supported.has(edition));
+    }));
+    if (winners.length !== 1) return hits;
+    const [winner] = winners;
+    const defaults = candidates.every(candidate => candidate === winner || candidate.records.every(record => requested.size
+        ? record.general || coverage(record).size > 1
+        : !record.general && record.entityId !== record.scope && coverage(record).size === 1));
+    return defaults ? [winner.hit] : hits;
 }
 
 export function createInterpreter({ gameId, records, classify, thresholds = {} }) {
@@ -381,7 +410,8 @@ export function createInterpreter({ gameId, records, classify, thresholds = {} }
         }
         const fragment = bareFragment(core);
         const safeFragment = sourceParsed.parts.length === 1 && fragmentMatches(fragment, intent);
-        const hits = safeFragment && previous ? [] : matchEntities(analysisText, list);
+        let hits = safeFragment && previous ? [] : matchEntities(analysisText, list);
+        if (!confirmation && gameId === 'starcraft') hits = disambiguateStarcraftEdition(hits, list, sourceParsed.editions);
         let hit = confirmation ? hits.find(candidate => candidate.id === confirmation.entityId) : hits.length === 1 ? hits[0] : null;
         const record = confirmation ? entity(confirmation.entityId, list) : hit && entity(hit.id, list);
         let selected = record;
