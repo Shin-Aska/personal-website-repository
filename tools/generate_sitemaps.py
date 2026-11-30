@@ -3,7 +3,7 @@
 Generate sitemaps for the 'default', 'classic', and 'guides' site variants.
 
 - Scans only top-level .html files in each webroot (no subdirectories)
-- Excludes error/test/template files (401/403/404/test/template)
+- Excludes error/test/template files (401/403/404/40x/50x/test/template)
 - Uses file modification time as <lastmod> (UTC, RFC3339)
 - Writes to '<site>/sitemap.xml'
 
@@ -46,6 +46,8 @@ EXCLUDE_FILENAMES = {
     "401.html",
     "403.html",
     "404.html",
+    "40x.html",
+    "50x.html",
     "test.html",
     "template.html",
 }

@@ -157,7 +157,7 @@ const sea = {
 
         const generation = ++this._generation;
         this.startTime = performance.now();
-        this._initialization = createSeaRenderer({...options, animate: false})
+        this._initialization = createSeaRenderer({ ...options, animate: false })
             .then((runtime) => {
                 if (generation !== this._generation) {
                     runtime.destroy();
@@ -254,6 +254,13 @@ const sea = {
             .replace('www.', 'classic.');
     },
 
+    setSunColor(colors) {
+        if (this._runtime && typeof this._runtime.setAtmosphereColors === 'function') {
+            return this._runtime.setAtmosphereColors(colors);
+        }
+        return null;
+    },
+
     destroy() {
         this._generation++;
         if (this._runtime) this._runtime.destroy();
@@ -285,29 +292,107 @@ window.SeaFFT = (() => {
     'use strict';
     const TAU = Math.PI * 2;
     const parameters = {
-        height: {label:'Wave height',min:0,max:3,step:0.05,value:1.6,unit:'×'},
-        windSpeed: {label:'Wind speed',min:2,max:15,step:0.5,value:6,unit:' m/s'},
-        windDirection: {label:'Wind direction',min:0,max:360,step:1,value:194,unit:'°'},
-        choppiness: {label:'Choppiness',min:0,max:2,step:0.05,value:2,unit:''},
-        patchSize: {label:'Wave patch size',min:32,max:256,step:8,value:64,unit:' m'},
-        damping: {label:'Small-wave damping',min:0.03,max:1,step:0.01,value:0.11,unit:' m'},
-        speed: {label:'Animation speed',min:0,max:2,step:0.05,value:1.35,unit:'×'},
-        foam: {label:'Foam amount',min:0,max:2,step:0.05,value:0.4,unit:'×'},
-        roughness: {label:'Surface roughness',min:0.05,max:0.5,step:0.01,value:0.36,unit:''}
+        height: { label: 'Wave height', min: 0, max: 3, step: 0.05, value: 1.6, unit: '×' },
+        windSpeed: { label: 'Wind speed', min: 2, max: 15, step: 0.5, value: 6, unit: ' m/s' },
+        windDirection: { label: 'Wind direction', min: 0, max: 360, step: 1, value: 194, unit: '°' },
+        choppiness: { label: 'Choppiness', min: 0, max: 2, step: 0.05, value: 2, unit: '' },
+        patchSize: { label: 'Wave patch size', min: 32, max: 256, step: 8, value: 64, unit: ' m' },
+        damping: { label: 'Small-wave damping', min: 0.03, max: 1, step: 0.01, value: 0.11, unit: ' m' },
+        speed: { label: 'Animation speed', min: 0, max: 2, step: 0.05, value: 1.35, unit: '×' },
+        foam: { label: 'Foam amount', min: 0, max: 2, step: 0.05, value: 0.4, unit: '×' },
+        roughness: { label: 'Surface roughness', min: 0.05, max: 0.5, step: 0.01, value: 0.36, unit: '' }
     };
-    const themeRoughness = {dark:0.36, light:0.14};
+    const themeRoughness = { dark: 0.36, light: 0.14 };
+    const defaultAtmosphereColors = {
+        sunDark: [1.0, 0.42, 0.055],
+        sunLight: [1.0, 0.98, 0.88],
+        horizonDark: [0.86, 0.33, 0.13]
+    };
+    function parseCssColor(value) {
+        if (Array.isArray(value) || ArrayBuffer.isView(value)) {
+            if (value.length >= 3 && [value[0], value[1], value[2]].every(Number.isFinite)) {
+                return new Float32Array([value[0], value[1], value[2]]);
+            }
+            return null;
+        }
+        if (typeof value !== 'string') return null;
+        const text = value.trim();
+        if (!text) return null;
+        const shortHex = text.match(/^#([0-9a-f]{3})$/i);
+        if (shortHex) {
+            const hex = shortHex[1];
+            return new Float32Array([
+                parseInt(hex[0] + hex[0], 16) / 255,
+                parseInt(hex[1] + hex[1], 16) / 255,
+                parseInt(hex[2] + hex[2], 16) / 255
+            ]);
+        }
+        const fullHex = text.match(/^#([0-9a-f]{6})$/i);
+        if (fullHex) {
+            const hex = fullHex[1];
+            return new Float32Array([
+                parseInt(hex.slice(0, 2), 16) / 255,
+                parseInt(hex.slice(2, 4), 16) / 255,
+                parseInt(hex.slice(4, 6), 16) / 255
+            ]);
+        }
+        const rgbMatch = text.match(/^rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*[0-9.]+%?)?\s*\)$/i);
+        if (rgbMatch) {
+            return new Float32Array([
+                Math.min(255, Math.max(0, Number(rgbMatch[1]))) / 255,
+                Math.min(255, Math.max(0, Number(rgbMatch[2]))) / 255,
+                Math.min(255, Math.max(0, Number(rgbMatch[3]))) / 255
+            ]);
+        }
+        return null;
+    }
+    function readCssColorVar(styles, names) {
+        if (!styles) return null;
+        for (const name of names) {
+            const parsed = parseCssColor(styles.getPropertyValue(name));
+            if (parsed) return parsed;
+        }
+        return null;
+    }
+    function resolveAtmosphereColors(options = {}) {
+        const result = {
+            sunDark: new Float32Array(defaultAtmosphereColors.sunDark),
+            sunLight: new Float32Array(defaultAtmosphereColors.sunLight),
+            horizonDark: new Float32Array(defaultAtmosphereColors.horizonDark)
+        };
+        if (typeof getComputedStyle === 'function' && typeof document !== 'undefined') {
+            const target = document.body || document.documentElement;
+            const styles = target ? getComputedStyle(target) : null;
+            const cssSunDark = readCssColorVar(styles, ['--sea-sun-dark', '--sea-sun-color']);
+            const cssSunLight = readCssColorVar(styles, ['--sea-sun-light', '--sea-sun-color']);
+            const cssHorizonDark = readCssColorVar(styles, ['--sea-horizon-dark']);
+            if (cssSunDark) result.sunDark = cssSunDark;
+            if (cssSunLight) result.sunLight = cssSunLight;
+            if (cssHorizonDark) result.horizonDark = cssHorizonDark;
+        }
+        const optSunAll = parseCssColor(options.sunColor);
+        const optSunDark = parseCssColor(options.sunColorDark ?? options.sunDark) || optSunAll;
+        const optSunLight = parseCssColor(options.sunColorLight ?? options.sunLight) || optSunAll;
+        const optHorizonDark = parseCssColor(options.horizonColorDark ?? options.horizonDark);
+        if (optSunDark) result.sunDark = optSunDark;
+        if (optSunLight) result.sunLight = optSunLight;
+        if (optHorizonDark) result.horizonDark = optHorizonDark;
+        return result;
+    }
     function defaultParameters(theme = 'dark') {
-        return {...Object.fromEntries(Object.entries(parameters).map(([name,definition]) => [name,definition.value])),
-            roughness:themeRoughness[theme] ?? themeRoughness.dark};
+        return {
+            ...Object.fromEntries(Object.entries(parameters).map(([name, definition]) => [name, definition.value])),
+            roughness: themeRoughness[theme] ?? themeRoughness.dark
+        };
     }
     function normalizeParameters(values = {}, theme = 'dark') {
         const defaults = defaultParameters(theme);
-        return Object.fromEntries(Object.entries(parameters).map(([name,definition]) => {
+        return Object.fromEntries(Object.entries(parameters).map(([name, definition]) => {
             const raw = values[name];
             const value = raw === undefined || raw === null || raw === '' ? NaN : Number(raw);
-            const clamped = Number.isFinite(value) ? Math.min(definition.max,Math.max(definition.min,value)) : defaults[name];
-            const stepped = definition.min + Math.round((clamped-definition.min)/definition.step)*definition.step;
-            return [name,Number(stepped.toFixed(4))];
+            const clamped = Number.isFinite(value) ? Math.min(definition.max, Math.max(definition.min, value)) : defaults[name];
+            const stepped = definition.min + Math.round((clamped - definition.min) / definition.step) * definition.step;
+            return [name, Number(stepped.toFixed(4))];
         }));
     }
     const fullscreenVertex = `#version 300 es
@@ -422,12 +507,12 @@ window.SeaFFT = (() => {
             const targets = [assets.target(size), assets.target(size)];
             // Reuse accurate, invariant roots of unity. GPU trig approximations
             // can otherwise accumulate visible errors across butterfly stages.
-            const roots = new Float32Array(size*4);
+            const roots = new Float32Array(size * 4);
             for (let i = 0; i < size; i++) {
-                roots[i*4] = Math.cos(TAU*i/size);
-                roots[i*4+1] = Math.sin(TAU*i/size);
+                roots[i * 4] = Math.cos(TAU * i / size);
+                roots[i * 4 + 1] = Math.sin(TAU * i / size);
             }
-            const twiddle = assets.texture(size,roots,false,1);
+            const twiddle = assets.texture(size, roots, false, 1);
             const vao = assets.vao();
             return {
                 transform(input) {
@@ -488,7 +573,7 @@ window.SeaFFT = (() => {
                 // preserve Hermitian symmetry, including self-conjugate bins.
                 if ((!nx && !nz) || x === size / 2 || z === size / 2) continue;
                 const kx = TAU * nx / length, kz = TAU * nz / length;
-                const k2 = kx*kx + kz*kz;
+                const k2 = kx * kx + kz * kz;
                 const alignment = (kx * windX + kz * windZ) / Math.sqrt(k2);
                 const windLength = config.windSpeed * config.windSpeed / 9.81;
                 const power = Math.exp(-1 / (k2 * windLength * windLength)) / (k2 * k2)
@@ -572,8 +657,8 @@ window.SeaFFT = (() => {
                 size, get length() { return length; }, normals,
                 setSpectrum(nextLength, nextSettings) {
                     length = nextLength;
-                    bindTexture(gl,0,initial);
-                    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,size,size,gl.RGBA,gl.FLOAT,createSpectrum(size,length,nextSettings));
+                    bindTexture(gl, 0, initial);
+                    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, size, size, gl.RGBA, gl.FLOAT, createSpectrum(size, length, nextSettings));
                 },
                 update(time, waveScale = 1, chop = 1.15) {
                     gl.disable(gl.DEPTH_TEST);
@@ -638,12 +723,13 @@ window.SeaFFT = (() => {
         }`;
     const atmosphere = `
         uniform float uDay;
+        uniform vec3 uSunColorDark, uSunColorLight, uHorizonColorDark;
         // Match the retained Gerstner theme's sun positions and colors, including the sunset
         // center just below the horizon rather than floating above the water.
         vec3 sunDirection() { return normalize(vec3(0.0, mix(-0.012,0.30,uDay), -1.0)); }
-        vec3 sunColor() { return mix(vec3(1.0,0.42,0.055),vec3(1.0,0.98,0.88),uDay); }
+        vec3 sunColor() { return mix(uSunColorDark,uSunColorLight,uDay); }
         vec3 skyColor(vec3 direction) {
-            vec3 horizon = mix(vec3(0.86,0.33,0.13),vec3(1.47,1.41,1.35),uDay);
+            vec3 horizon = mix(uHorizonColorDark,vec3(1.47,1.41,1.35),uDay);
             vec3 zenith = mix(vec3(0.28,0.08,0.06),vec3(0.06,0.30,0.58),uDay);
             float elevation = clamp(direction.y*0.88+0.08,0.0,1.0);
             return mix(horizon,zenith,pow(elevation,mix(0.32,0.38,uDay)));
@@ -715,11 +801,11 @@ window.SeaFFT = (() => {
     async function createRenderer(options = {}) {
         const requestedTheme = options.theme || new URLSearchParams(location.search).get('theme');
         const colorScheme = matchMedia('(prefers-color-scheme: light)');
-        let theme = ['light','dark'].includes(requestedTheme) ? requestedTheme : colorScheme.matches ? 'light' : 'dark';
-        let config = normalizeParameters(options.parameters,theme);
+        let theme = ['light', 'dark'].includes(requestedTheme) ? requestedTheme : colorScheme.matches ? 'light' : 'dark';
+        let config = normalizeParameters(options.parameters, theme);
         let customRoughness = options.parameters?.roughness !== undefined;
         const size = options.resolution || 256;
-        if (![128,256].includes(size)) throw new Error('Choose a 128 or 256 FFT grid.');
+        if (![128, 256].includes(size)) throw new Error('Choose a 128 or 256 FFT grid.');
         const container = resolveElement(options.container) || document.body;
         const canvas = resolveElement(options.canvas) || document.createElement('canvas');
         canvas.id = options.canvasId || (container === document.body ? 'threejsmain' : 'sea-fft-canvas');
@@ -731,54 +817,55 @@ window.SeaFFT = (() => {
         let simulation, assets, animationFrame = null, destroyed = false;
         let running = false;
         const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const stats = {fps:0, oldTime:null};
+        const stats = { fps: 0, oldTime: null };
         let day = theme === 'light' ? 1 : 0;
         let pitch = day ? 1.77 : 2.22;
         let visualRoughness = config.roughness;
+        let atmosphereColors = resolveAtmosphereColors(options);
         let themeTransition = null;
         const themeTransitionMs = 900; // Same duration as the original sea theme.
         let simulationTime = 0, lastTime = 0, elapsed = 0, lastWallTime = performance.now();
-        const camera = new Float32Array([0,2.2,15]);
+        const camera = new Float32Array([0, 2.2, 15]);
         function cleanup() {
             if (animationFrame !== null) cancelAnimationFrame(animationFrame);
             window.removeEventListener('resize', resize);
             motion.removeEventListener('change', onMotionChange);
-            colorScheme.removeEventListener('change',onColorSchemeChange);
+            colorScheme.removeEventListener('change', onColorSchemeChange);
             simulation?.destroy(); assets?.destroy();
             gl?.getExtension('WEBGL_lose_context')?.loseContext();
             canvas.remove();
         }
         const projection = seaMath.mat4.create(), view = seaMath.mat4.create(), viewProjection = seaMath.mat4.create();
-        const viewTarget = new Float32Array([0,2.2-pitch,0]);
+        const viewTarget = new Float32Array([0, 2.2 - pitch, 0]);
         function updateTheme(now) {
             if (themeTransition) {
-                const progress = motion.matches ? 1 : Math.min(1,(now-themeTransition.start)/themeTransitionMs);
-                const weight = progress*progress*(3-2*progress);
+                const progress = motion.matches ? 1 : Math.min(1, (now - themeTransition.start) / themeTransitionMs);
+                const weight = progress * progress * (3 - 2 * progress);
                 const targetDay = theme === 'light' ? 1 : 0;
-                day = themeTransition.fromDay+(targetDay-themeTransition.fromDay)*weight;
-                visualRoughness = themeTransition.fromRoughness+(config.roughness-themeTransition.fromRoughness)*weight;
+                day = themeTransition.fromDay + (targetDay - themeTransition.fromDay) * weight;
+                visualRoughness = themeTransition.fromRoughness + (config.roughness - themeTransition.fromRoughness) * weight;
                 if (progress === 1) themeTransition = null;
             }
-            pitch = 2.22+(1.77-2.22)*day;
-            viewTarget[1] = 2.2-pitch;
-            seaMath.mat4.lookAt(view,camera,viewTarget,[0,1,0]);
+            pitch = 2.22 + (1.77 - 2.22) * day;
+            viewTarget[1] = 2.2 - pitch;
+            seaMath.mat4.lookAt(view, camera, viewTarget, [0, 1, 0]);
         }
-        function setTheme(nextTheme,{roughness,animate = true} = {}) {
-            if (destroyed || !['light','dark'].includes(nextTheme)) return;
+        function setTheme(nextTheme, { roughness, animate = true } = {}) {
+            if (destroyed || !['light', 'dark'].includes(nextTheme)) return;
             const now = performance.now();
             // Start from the currently displayed state when reversing mid-flight.
             updateTheme(now);
             theme = nextTheme;
             if (roughness !== undefined) {
                 customRoughness = true;
-                config.roughness = normalizeParameters({...config,roughness},theme).roughness;
+                config.roughness = normalizeParameters({ ...config, roughness }, theme).roughness;
             } else if (!customRoughness) config.roughness = themeRoughness[theme];
             if (!animate || motion.matches) {
                 day = theme === 'light' ? 1 : 0;
                 visualRoughness = config.roughness;
                 themeTransition = null;
             } else {
-                themeTransition = {start:now,fromDay:day,fromRoughness:visualRoughness};
+                themeTransition = { start: now, fromDay: day, fromRoughness: visualRoughness };
             }
             if (renderOnce) renderOnce(lastTime);
             // A paused ocean can still animate the lighting without advancing
@@ -790,10 +877,11 @@ window.SeaFFT = (() => {
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
-            seaMath.mat4.perspective(projection, 55*Math.PI/180, canvas.width/canvas.height,0.1,2000);
+            seaMath.mat4.perspective(projection, 55 * Math.PI / 180, canvas.width / canvas.height, 0.1, 2000);
             if (renderOnce && !running) renderOnce(lastTime);
         }
         function onColorSchemeChange(event) {
+            atmosphereColors = resolveAtmosphereColors(options);
             setTheme(event.matches ? 'light' : 'dark');
         }
         function onMotionChange() {
@@ -828,110 +916,135 @@ window.SeaFFT = (() => {
             simulation = createSimulation(gl, size, config.patchSize, config);
             const water = assets.program(waterVertex, waterFragment);
             const sky = assets.program(fullscreenVertex, skyFragment);
-            const w = locations(gl,water,['uDisplacement','uNormals','uViewProjection','uLength','uWaveScale','uChop','uSize','uCamera','uDay','uFoam','uRoughness']);
-            const s = locations(gl,sky,['uAspect','uDay','uPitch']);
+            const w = locations(gl, water, ['uDisplacement', 'uNormals', 'uViewProjection', 'uLength', 'uWaveScale', 'uChop', 'uSize', 'uCamera', 'uDay', 'uFoam', 'uRoughness', 'uSunColorDark', 'uSunColorLight', 'uHorizonColorDark']);
+            const s = locations(gl, sky, ['uAspect', 'uDay', 'uPitch', 'uSunColorDark', 'uSunColorLight', 'uHorizonColorDark']);
             const vao = assets.vao(), skyVao = assets.vao();
-            const segments = 192, stride = segments+1;
-            const vertices = new Float32Array(stride*stride*3);
-            const indices = new Uint16Array(segments*segments*6);
+            const segments = 192, stride = segments + 1;
+            const vertices = new Float32Array(stride * stride * 3);
+            const indices = new Uint16Array(segments * segments * 6);
             let v = 0, i = 0;
             // Concentrate vertices near the camera, widening toward the horizon.
             for (let z = 0; z <= segments; z++) {
-                const distance = Math.pow(z/segments,1.7)*200;
+                const distance = Math.pow(z / segments, 1.7) * 200;
                 for (let x = 0; x <= segments; x++) {
-                    vertices[v++] = (x/segments*2-1)*(10+distance*1.8);
+                    vertices[v++] = (x / segments * 2 - 1) * (10 + distance * 1.8);
                     vertices[v++] = 0;
-                    vertices[v++] = 15-distance;
+                    vertices[v++] = 15 - distance;
                 }
             }
             for (let z = 0; z < segments; z++) {
                 for (let x = 0; x < segments; x++) {
-                    const a = z*stride+x, b = a+stride;
-                    indices.set([a,a+1,b,a+1,b+1,b],i); i += 6;
+                    const a = z * stride + x, b = a + stride;
+                    indices.set([a, a + 1, b, a + 1, b + 1, b], i); i += 6;
                 }
             }
             gl.bindVertexArray(vao);
-            gl.bindBuffer(gl.ARRAY_BUFFER,assets.buffer());
-            gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+            gl.bindBuffer(gl.ARRAY_BUFFER, assets.buffer());
+            gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
             gl.enableVertexAttribArray(0);
-            gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,assets.buffer());
-            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-            seaMath.mat4.lookAt(view,camera,[0,2.2-pitch,0],[0,1,0]);
+            gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, assets.buffer());
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+            seaMath.mat4.lookAt(view, camera, [0, 2.2 - pitch, 0], [0, 1, 0]);
             resize();
-            window.addEventListener('resize',resize,{passive:true});
-            if (options.animate !== false) motion.addEventListener('change',onMotionChange);
-            if (!['light','dark'].includes(requestedTheme)) colorScheme.addEventListener('change',onColorSchemeChange);
+            window.addEventListener('resize', resize, { passive: true });
+            if (options.animate !== false) motion.addEventListener('change', onMotionChange);
+            if (!['light', 'dark'].includes(requestedTheme)) colorScheme.addEventListener('change', onColorSchemeChange);
             renderOnce = (time) => {
                 if (destroyed) return;
                 const now = performance.now();
                 updateTheme(now);
                 if (time === undefined) {
-                    if (running) elapsed += (now-lastWallTime)/1000;
+                    if (running) elapsed += (now - lastWallTime) / 1000;
                     time = elapsed;
                 } else elapsed = time;
                 lastWallTime = now;
-                stats.fps = !running || stats.oldTime === null ? 0 : 1000/Math.max(0.01,now-stats.oldTime);
+                stats.fps = !running || stats.oldTime === null ? 0 : 1000 / Math.max(0.01, now - stats.oldTime);
                 stats.oldTime = running ? now : null;
-                simulationTime += Math.max(0,time-lastTime)*config.speed;
+                simulationTime += Math.max(0, time - lastTime) * config.speed;
                 lastTime = time;
-                const waveScale = (1+(0.52-1)*day)*config.height;
-                const displacement = simulation.update(simulationTime,waveScale,config.choppiness);
-                gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-                gl.viewport(0,0,canvas.width,canvas.height);
-                gl.clearColor(0,0,0,1);
-                gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+                const waveScale = (1 + (0.52 - 1) * day) * config.height;
+                const displacement = simulation.update(simulationTime, waveScale, config.choppiness);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                gl.viewport(0, 0, canvas.width, canvas.height);
+                gl.clearColor(0, 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
                 gl.enable(gl.DEPTH_TEST);
                 gl.depthFunc(gl.LEQUAL);
                 gl.useProgram(water);
                 gl.bindVertexArray(vao);
-                bindTexture(gl,0,displacement.texture);
-                bindTexture(gl,1,simulation.normals.texture);
-                seaMath.mat4.multiply(viewProjection,projection,view);
-                gl.uniform1i(w.uDisplacement,0); gl.uniform1i(w.uNormals,1);
-                gl.uniformMatrix4fv(w.uViewProjection,false,viewProjection);
-                gl.uniform1f(w.uLength,simulation.length); gl.uniform1i(w.uSize,size);
-                gl.uniform1f(w.uWaveScale,waveScale); gl.uniform1f(w.uChop,config.choppiness);
-                gl.uniform1f(w.uFoam,config.foam); gl.uniform1f(w.uRoughness,visualRoughness);
-                gl.uniform3fv(w.uCamera,camera); gl.uniform1f(w.uDay,day);
-                gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+                bindTexture(gl, 0, displacement.texture);
+                bindTexture(gl, 1, simulation.normals.texture);
+                seaMath.mat4.multiply(viewProjection, projection, view);
+                gl.uniform1i(w.uDisplacement, 0); gl.uniform1i(w.uNormals, 1);
+                gl.uniformMatrix4fv(w.uViewProjection, false, viewProjection);
+                gl.uniform1f(w.uLength, simulation.length); gl.uniform1i(w.uSize, size);
+                gl.uniform1f(w.uWaveScale, waveScale); gl.uniform1f(w.uChop, config.choppiness);
+                gl.uniform1f(w.uFoam, config.foam); gl.uniform1f(w.uRoughness, visualRoughness);
+                gl.uniform3fv(w.uCamera, camera); gl.uniform1f(w.uDay, day);
+                gl.uniform3fv(w.uSunColorDark, atmosphereColors.sunDark);
+                gl.uniform3fv(w.uSunColorLight, atmosphereColors.sunLight);
+                gl.uniform3fv(w.uHorizonColorDark, atmosphereColors.horizonDark);
+                gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
                 gl.useProgram(sky); gl.bindVertexArray(skyVao);
-                gl.uniform1f(s.uAspect,canvas.width/canvas.height);
-                gl.uniform1f(s.uDay,day); gl.uniform1f(s.uPitch,pitch);
-                gl.drawArrays(gl.TRIANGLES,0,3);
+                gl.uniform1f(s.uAspect, canvas.width / canvas.height);
+                gl.uniform1f(s.uDay, day); gl.uniform1f(s.uPitch, pitch);
+                gl.uniform3fv(s.uSunColorDark, atmosphereColors.sunDark);
+                gl.uniform3fv(s.uSunColorLight, atmosphereColors.sunLight);
+                gl.uniform3fv(s.uHorizonColorDark, atmosphereColors.horizonDark);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
             };
             renderOnce(options.animate === false ? 0 : undefined);
             if (options.animate !== false) resume();
             return {
                 canvas, gl, simulation, renderOnce, pause, resume, stats, setTheme,
                 getTheme: () => theme,
-                getParameters: () => ({...config}),
+                getAtmosphereColors: () => ({
+                    sunDark: Array.from(atmosphereColors.sunDark),
+                    sunLight: Array.from(atmosphereColors.sunLight),
+                    horizonDark: Array.from(atmosphereColors.horizonDark)
+                }),
+                setAtmosphereColors(next = {}) {
+                    if (destroyed) return null;
+                    const optSunAll = parseCssColor(next.sunColor);
+                    const nextSunDark = parseCssColor(next.sunColorDark ?? next.sunDark) || optSunAll;
+                    const nextSunLight = parseCssColor(next.sunColorLight ?? next.sunLight) || optSunAll;
+                    const nextHorizonDark = parseCssColor(next.horizonColorDark ?? next.horizonDark);
+                    if (nextSunDark) atmosphereColors.sunDark = nextSunDark;
+                    if (nextSunLight) atmosphereColors.sunLight = nextSunLight;
+                    if (nextHorizonDark) atmosphereColors.horizonDark = nextHorizonDark;
+                    if (!running && renderOnce) renderOnce(lastTime);
+                    return this.getAtmosphereColors();
+                },
+                getParameters: () => ({ ...config }),
                 setParameters(values) {
-                    const next = normalizeParameters({...config,...values},theme);
+                    const next = normalizeParameters({ ...config, ...values }, theme);
                     if (values.roughness !== undefined) {
                         customRoughness = true;
                         visualRoughness = next.roughness;
                         if (themeTransition) themeTransition.fromRoughness = next.roughness;
                     }
-                    if (['patchSize','windSpeed','windDirection','damping'].some(key => next[key] !== config[key])) {
-                        simulation.setSpectrum(next.patchSize,next);
+                    if (['patchSize', 'windSpeed', 'windDirection', 'damping'].some(key => next[key] !== config[key])) {
+                        simulation.setSpectrum(next.patchSize, next);
                     }
                     config = next;
-                    return {...config};
+                    return { ...config };
                 },
                 destroy() { if (destroyed) return; destroyed = true; running = false; cleanup(); }
             };
         } catch (error) { cleanup(); throw error; }
     }
-    return { parameters, themeRoughness, defaultParameters, defaultResolution:256, normalizeParameters,
-        createSpectrum, createInverseFFT, createSimulation, createRenderer };
-})();
+        return {
+            parameters, themeRoughness, defaultAtmosphereColors, parseCssColor, defaultParameters, defaultResolution: 256, normalizeParameters,
+            createSpectrum, createInverseFFT, createSimulation, createRenderer
+        };
+    }) ();
 
 
-async function createSeaRenderer(options = {}) {
-    return SeaFFT.createRenderer(options);
-}
+    async function createSeaRenderer(options = {}) {
+        return SeaFFT.createRenderer(options);
+    }
 
-window.sea = sea;
-// site.js uses the generic sky alias for either animated background.
-window.sky = sea;
+    window.sea = sea;
+    // site.js uses the generic sky alias for either animated background.
+    window.sky = sea;
