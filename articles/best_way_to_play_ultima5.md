@@ -13,9 +13,9 @@ The guide is written with the assumption that you bought the game from GOG.com. 
 
 ## GOG
 
-Ultima V is available on GOG.com. The game is already pre\-configured to run on modern systems in the vanilla experience possible. You will need to install the game via the GOG Galaxy client.
+Ultima V is available on GOG.com. The game is already pre\-configured to run on modern systems in the vanilla experience possible. This guide uses GOG Galaxy to install the game and import it into Playnite. If you just want to play, GOG also provides an offline installer that does not require Galaxy.
 
-You can buy the game [here](https://www.gog.com/game/ultima_456).
+You can buy the game [here](https://www.gog.com/en/game/ultima_v).
 
 ## Playnite
 
