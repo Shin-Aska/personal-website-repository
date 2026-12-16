@@ -1,0 +1,181 @@
+/* Generals Modernized uses the existing sky and sea themes. */
+#header .themepicture {
+  width: 5em;
+  height: 5em;
+  margin: 1.25em auto;
+}
+
+#header .start { font-size: clamp(1.75rem, 5vw, 3rem); }
+#header .middle { font-size: clamp(1rem, 3vw, 1.25rem); }
+#header br { display: none; }
+#header .lineContainer { height: 2.1rem; margin-top: 0; }
+#header .linePNG { width: min(90%, 25rem); height: 2.1rem; }
+.menu-container { height: auto; margin: 0.5rem auto 1.4rem; }
+#menu a[href="project.html"]::after { opacity: 0.85; transform: none; }
+
+#content.generals {
+  --gutter: clamp(1.1rem, 5vw, 4rem);
+  --button-text: white;
+  --paper: rgba(248, 252, 255, 0.93);
+  --rule: rgba(7, 89, 133, 0.24);
+  width: min(55rem, 96%);
+  padding: 0 var(--gutter) 2rem;
+  color: #132c42;
+  background: var(--paper);
+  border-radius: 0.8rem;
+  font-size: clamp(1.125rem, 2.2vw, 1.32rem);
+  line-height: 1.6;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  #content.generals {
+    --button-text: #0a192f;
+    --paper: rgba(10, 25, 47, 0.94);
+    --rule: rgba(175, 201, 225, 0.28);
+    color: var(--text-color);
+  }
+}
+
+#content.generals p {
+  text-align: left;
+  max-width: none;
+  margin: 0 0 1.05em;
+}
+
+#content.generals a {
+  text-shadow: none;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 43%, transparent);
+  transition: text-decoration-color 150ms;
+}
+
+#content.generals a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.game-header {
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Keep the heading in the document for text and assistive browsers. */
+.game-header h1 span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.game-header h1 {
+  margin: 0 calc(-1 * var(--gutter)) 1.25rem;
+  padding: clamp(2.2rem, 8vw, 4.5rem) var(--gutter);
+  background: linear-gradient(90deg, rgba(5, 17, 36, 0.89), transparent 75%),
+              #102640 url("../images/generals-modernized/fleet.jpg") center 55% / cover;
+  border-radius: 0.8rem 0.8rem 0 0;
+}
+
+#content .game-header h1 img {
+  display: block;
+  border-radius: 0;
+  width: min(60%, 24rem);
+  filter: drop-shadow(0 3px 5px #031428);
+}
+
+#content.generals .subtitle {
+  color: var(--muted-color);
+  text-align: center;
+  text-wrap: balance;
+  font-size: 1.05em;
+  line-height: 1.35;
+}
+
+#content.generals .game-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25em;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.88em;
+}
+
+.game-links a, .resources a, .back a {
+  display: inline-block;
+  line-height: 1.35;
+  padding: 0.65em 0;
+  min-height: 44px;
+}
+
+#content.generals .download {
+  background: var(--accent);
+  color: var(--button-text);
+  padding-inline: 1em;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 0.35rem;
+  font-weight: bold;
+}
+
+#content.generals .download:hover { text-decoration: underline; }
+
+.generals h2 {
+  font-size: 1.58em;
+  margin: 1.35em 0 0.55em;
+  text-align: left;
+}
+
+.generals .opening, .generals .pull {
+  font-size: 1.18em;
+  line-height: 1.45;
+}
+
+#content.generals .pull {
+  padding-left: 1em;
+  margin: 1.3em 0;
+  border-left: 3px solid var(--accent);
+}
+
+.generals code {
+  font-size: 0.78em;
+  overflow-wrap: anywhere;
+}
+
+.screenshot { margin: 1.5em 0; }
+.screenshot a { display: block; position: relative; cursor: zoom-in; }
+.screenshot img { display: block; width: 100%; }
+.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; }
+.comparison span {
+  position: absolute;
+  bottom: 0.65em;
+  left: 0.65em;
+  padding: 0.15em 0.65em;
+  background: #0a192fe6;
+  color: white;
+  font-size: 0.8em;
+  border-radius: 0.25em;
+}
+
+.caption {
+  font-size: 0.82em;
+  color: var(--muted-color);
+  line-height: 1.4;
+  margin-top: 0.5em;
+}
+
+#download-and-play { padding-top: 0.95em; border-top: 1px solid var(--rule); }
+#content.generals .resources, #content.generals .back {
+  margin: 0;
+  text-align: center;
+  font-size: 0.88em;
+  text-wrap: balance;
+}
+
+@media (max-width: 600px) {
+  .game-header h1 img { width: 85%; margin-inline: auto; }
+  .game-links .download { width: 100%; }
+  .comparison { grid-template-columns: 1fr; }
+}

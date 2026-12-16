@@ -1,0 +1,195 @@
+<?php include "header.php" ?>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="author" content="Richard Orilla">
+	<meta http-equiv="content-language" content="en-us">
+	<meta http-equiv="cache-control" content="no-cache">
+	<meta http-equiv="pragma" content="no-cache">
+	<meta name="robots" content="index" />
+	<meta name="theme-color" content="#003eaa" />
+	<meta name="keywords" content="Richard Orilla, Command &amp; Conquer, Generals Modernized, Zero Hour, Linux, Windows, SDL3">
+	<meta name="color-scheme" content="light dark">
+	<meta name="darkreader-lock">
+	<noscript>
+		<meta http-equiv="refresh" content="0; url=https://classic.richardorilla.website/generals-modernized.html" />
+	</noscript>
+	<script nonce="<?php echo $token; ?>" src="script/data/menu.json" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/ThreeWebGL.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/ThreeCanvas.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/ThreeExtras.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/jquery.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/stats.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/sky.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/sea.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/performance-monitor.js" type="text/javascript"></script>
+	<script nonce="<?php echo $token; ?>" src="script/site.js" type="text/javascript"></script>
+
+	<link href="css/reset.css" rel="stylesheet" type="text/css">
+	<link href="css/animation.css" rel="stylesheet" type="text/css">
+	<link href="css/fonts.css" rel="stylesheet" type="text/css">
+	<link href="css/sky.css" rel="stylesheet" type="text/css">
+	<link href="css/site.css" rel="stylesheet" type="text/css">
+	<link href="css/sea-overlay.css" rel="stylesheet" type="text/css">
+
+	<link href="css/generals-modernized.css" rel="stylesheet" type="text/css">
+	<title>C&amp;C Generals &amp; Zero Hour for Windows and Linux | Modernized</title>
+	<meta name="description" content="How my Linux fork of Zero Hour Reforged became Generals Modernized, a native Windows and Linux source port with modern graphics and Zero Hour 1.04 balance.">
+	<link rel="canonical" href="https://www.richardorilla.website/generals-modernized.html">
+	<meta property="og:type" content="article">
+	<meta property="og:title" content="Command &amp; Conquer Generals Modernized">
+	<meta property="og:description" content="How my Linux fork of Zero Hour Reforged became Generals Modernized, a native Windows and Linux source port with modern graphics and Zero Hour 1.04 balance.">
+	<meta property="og:url" content="https://www.richardorilla.website/generals-modernized.html">
+	<meta property="og:image" content="https://www.richardorilla.website/images/generals-modernized/convoy.jpg">
+	<meta property="og:image:alt" content="A convoy on a forest road in Generals Modernized">
+
+	<script nonce="<?php echo $token; ?>" src="offline.js?v=3" defer></script>
+</head>
+
+<body>
+
+	<canvas id="main"></canvas>
+	<canvas id="background"></canvas>
+	<div id="mainLabel">
+		<p>Hi, it seems that the browser you're using is not compatible with my site. Either because it's too old or
+			you're using one of the following browsers:</p>
+		<ul>
+			<li>Brow.sh - Terminal based browser that attempts to render a modern web using ssh</li>
+			<li>Lynx - Text based browser. The oldest browser that is still active in development!</li>
+			<li>w3m - Text based browser. Quite popular too</li>
+		</ul>
+	</div>
+	<div id="backgroundLabel">
+		<p>More importantly, I got you :-), Here is a backwards compatible version that is designed to work on older or
+			no-javascript browsers <a href="https://classic.richardorilla.website/generals-modernized.html">classic.richardorilla.website</a></p>
+	</div>
+
+	<div id="header">
+		<div class="center themeContainer">
+			<object class="themelogo" type="image/svg+xml" data="images/Pen.svg" align="middle">Your browser does not
+				support SVG</object>
+		</div>
+
+		<p class="headingBase start">= Skies of the lost cause +</p>
+		<p class="headingBase middle">Personal website of Richard Orilla</p>
+		<br>
+		<div class="center lineContainer">
+			<object class="lineSVG" type="image/svg+xml" data="images/hr.svg" align="middle">Your browser does not
+				support SVG</object>
+		</div>
+	</div>
+
+	<div class="menu-container">
+		<div id="menu"></div>
+	</div>
+
+	<main id="content" class="generals">
+		<div class="game-header">
+			<h1>
+				<span>Command &amp; Conquer Generals Modernized</span>
+				<img src="images/generals-modernized/logo.png" width="740" height="240" alt="">
+			</h1>
+			<p class="subtitle">How my Linux fork of Zero Hour Reforged got a Windows build and a name of its own.</p>
+			<p class="game-links">
+				<a class="download" href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/releases/latest">Download for Windows and Linux</a>
+				<a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized">GitHub</a>
+				<a href="https://www.moddb.com/mods/command-conquer-generals-modernized">ModDB</a>
+				<a href="#download-and-play">Setup</a>
+			</p>
+		</div>
+		<p class="opening">My original plan for modernizing <em>Command &amp; Conquer: Generals</em> was to let somebody else finish it.</p>
+		<p>When <a href="https://github.com/electronicarts/CnC_Generals_Zero_Hour">EA released the source code</a>, I was tempted to have a go at it. The Windows code dated back to Visual Studio 6. I’d been following <a href="https://github.com/TheSuperHackers/GeneralsGameCode">GeneralsGameCode</a>, where TheSuperHackers were already getting it to build with a modern compiler. I figured I might as well wait and see how far they’d get.</p>
+		<p>Then I saw an ad for <a href="https://zerohour.gg/">Zero Hour Reforged</a>. I liked what Olcay Seygan was doing with the game, so I started following that project as well. Reforged got its own launcher and support for mods. What finally got me involved was the addition of Linux support.</p>
+		<p>Back then, Windows users could download the launcher and play. Those of us on Linux and macOS had to <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/blob/v3.1.0/README.md#play-it">compile the game ourselves</a>. I didn’t mind compiling it. The problem with having the source code sitting on my machine is that I tend to start tinkering with it.</p>
+
+		<h2 id="i-was-mostly-working-on-the-water">I was mostly working on the water</h2>
+		<p>I helped <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/pull/172">improve the water reflections</a> and <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/pull/173">speed up the renderer</a>. That meant deciding what a river should reflect. A building on the opposite bank? Of course. The transparent preview of the building you’re still deciding where to put? That one can wait.</p>
+		<figure class="screenshot">
+			<a href="https://raw.githubusercontent.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/v1.2.0-classic/.github/media/readme/underwater-clarity.png">
+				<img src="images/generals-modernized/shallows.jpg" width="1280" height="720" alt="Submerged ruins visible in the shallows in the Linux build of Zero Hour Reforged." loading="lazy" decoding="async">
+			</a>
+			<figcaption class="caption">Shallow water in Reforged. You can see the ruins just below the surface.</figcaption>
+		</figure>
+		<p>I also <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/blob/v1.2.0-classic/docs/upstream-status.md#after-upstream-v420">brought several Windows effects over to Linux</a>, including firelight, weather, heat distortion and ambient occlusion. That’s when something started to irk me.</p>
+		<p>Reforged used Direct3D on Windows. İlyas Akın’s Linux and macOS ports already used SDL3’s GPU API, with Vulkan on Linux and Metal on the Mac. SDL3 gave us a way to share the rendering code across all three platforms.</p>
+		<p class="pull">So why was I porting effects from Windows to Linux one at a time? Why didn’t I just bring the renderer back to Windows?</p>
+		<p>I reworked the Windows x64 build to use the same SDL3 and Vulkan renderer as Linux. Now I could work on an effect once and have it on both. As far as I was concerned, I was still working on <em>Zero Hour Reforged</em>.</p>
+
+		<h2 id="what-did-we-mean-by-classic">What did we mean by classic?</h2>
+		<p>Around that time, I kept hearing the same complaint. People who’d gone looking for <em>Generals</em> with better graphics felt that Reforged was becoming a mod in its own right.</p>
+		<p>I could see their point. Reforged had a fourth faction, Türkiye, its own promotion system and balance changes, and new game modes like Direct Strike and Apocalypse.</p>
+		<p>For the record, I quite like Direct Strike. You build up an army on your plot and watch it march off in waves to fight the other team. It’s one of the reasons I’d recommend giving Reforged a try.</p>
+		<p>But I could pick my usual general, start a regular skirmish and still be playing by a different set of rules. Switching to Classic graphics left the balance changes in place.</p>
+		<p class="pull">Give me the new water, lighting and shadows, and let me play <em>Zero Hour 1.04</em>.</p>
+		<figure class="screenshot">
+			<a href="https://raw.githubusercontent.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/v1.2.0-classic/.github/media/releases/v1.2.0-classic-launch.png">
+				<img src="images/generals-modernized/convoy.jpg" width="1597" height="746" alt="A convoy on a tree-lined dirt road with 3D grass and canopy lighting in Generals Modernized." loading="lazy" decoding="async">
+			</a>
+			<figcaption class="caption">The original rules with modern graphics in Generals Modernized 1.2.0.</figcaption>
+		</figure>
+
+		<h2 id="putting-the-original-game-back-together">Putting the original game back together</h2>
+		<p>So in my SDL3 fork, I <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/blob/v1.2.0-classic/docs/classic-restoration-plan.md">restored the original 12 armies, five promotion ranks and faction interfaces</a>. I took out Türkiye, the talent system and the extra game modes. I used Zero Hour 1.04 as my reference for balance.</p>
+		<p>Some fixes were easy to keep. On certain HD models of the USA Cold Fusion Reactor, the Control Rods upgrade could disappear when you zoomed out. Zoom back in and there it was again.</p>
+		<p>The less detailed model was missing the attachment for the rods. <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/pull/281">My fix in Reforged</a> kept them visible without changing how much power the reactor produced.</p>
+		<p>Other fixes came bundled with changes to how the game played. In those cases, I had to go back to the original bug and work out how to fix it again without inheriting the balance change.</p>
+		<p>I called the result <strong>Generals Modernized</strong>. The response to the <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/releases/tag/v1.0.0-classic">first Classic release</a> convinced me to keep going. What people seemed happiest about was what I’d taken out.</p>
+		<p>The downloads still gave away the project’s origins. In <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/releases/tag/v1.1.0-classic">version 1.1.0</a>, Windows users got <code>GeneralsModernized.exe</code>. Linux users got <code>zero-hour-reforged-1.1.0-x86_64.AppImage</code>.</p>
+		<p>By then, calling the repository <code>CnCGeneralsZH-Reforged-Linux</code> was getting a little ridiculous. I finally renamed it <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized">Command and Conquer Generals Modernized</a>.</p>
+
+		<h2 id="why-bring-back-mods">Why bring back mods?</h2>
+		<p>When I brought back mod support in <a href="https://www.moddb.com/mods/command-conquer-generals-modernized/news/command-and-conquer-generals-modernized-120">Modernized 1.2.0</a>, someone asked me if they’d be able to combine mods the way they used to in Reforged.</p>
+		<p>Earlier versions of Reforged let you <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/commit/bcccb2428a3ac5f775a6a91f3a7ea58de6074171">play factions from several mods in the same match</a>. There were technical problems with that approach. Mods often replaced the same game data Reforged was changing, as <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/issues/322#issuecomment-7634391217">Olcay explained</a> after dropping external mod support.</p>
+		<p>I had another reason for doing things differently. Ask me to get <em>Rise of the Reds</em> running on Modernized and I’m interested. Ask me to decide how one of its factions should fare against a faction from <em>ShockWave</em> and you’ve just given me the balancing job I went to all that trouble to get out of.</p>
+		<p class="pull">I want to be as particular about preserving somebody else’s mod as I am about preserving Zero Hour 1.04.</p>
+		<p>That’s why I wanted Modernized to handle <strong>total conversions</strong>. The old Reforged loader, for example, <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged/commit/70cc15027a2b0c9074b66ee7354574fe7d858a05">used Zero Hour’s maps even when a mod shipped its own</a>. I wanted to get the whole conversion running, right down to the water on its maps.</p>
+		<figure class="screenshot">
+			<a href="https://raw.githubusercontent.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/v1.2.0-classic/.github/media/releases/v1.2.0-classic-red-alert-redux.png">
+				<img src="images/generals-modernized/red-alert-redux.jpg" width="1520" height="855" alt="A coastal base in Red Alert Redux running in Generals Modernized." loading="lazy" decoding="async">
+			</a>
+			<figcaption class="caption">Red Alert Redux running in Generals Modernized.</figcaption>
+		</figure>
+		<p><em>Red Alert Redux</em> and <em>Tiberian Dawn Redux</em> turned out to be very good at finding bugs in my water. You can play a lot of Zero Hour without paying much attention to boats. In a naval battle, it becomes rather obvious when the hulls sit so high that they barely leave a wake. So back to the water I went.</p>
+		<p>Generals had no standard way for mods to extend the engine, so some authors wrote their own executables or DLLs. Modernized reads the game data without running that code. For <em>Reborn Omega</em>, I expanded the command bar to fit up to 27 slots. Some commands and effects still depend on the mod’s own executable.</p>
+		<p>You can install several mods under <strong>Options → Mods</strong> and play <strong>one at a time, offline</strong>. Each gets its own settings, saves and replays. Select <strong>Vanilla</strong> and restart to return to Zero Hour.</p>
+
+		<h2 id="where-do-we-go-from-here">Where do we go from here?</h2>
+		<p>Olcay and I have different ideas about where to take Generals, and I still have things I’d like to contribute to Reforged. I’m glad to see how much work he and the other contributors have put into <a href="https://github.com/olcayseygan/CnCGeneralsZH-Reforged#platforms">supporting more platforms</a>, including Android. These days you can even download a ready-made Linux build.</p>
+		<p>Will I port the new grass and foliage back to Reforged? Probably not. I have a particular look in mind for Modernized. I want you to recognize a map the moment it loads, then notice things you couldn’t have seen in the original when you zoom in.</p>
+		<figure class="screenshot">
+			<div class="comparison">
+				<a href="https://raw.githubusercontent.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/v1.2.0-classic/.github/media/releases/v1.2.0-classic-shrubs-before.png">
+					<img src="images/generals-modernized/foliage-before.jpg" width="980" height="551" alt="The same patch of ground before the 1.2.0 foliage changes." loading="lazy" decoding="async">
+					<span>Before</span>
+				</a>
+				<a href="https://raw.githubusercontent.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/v1.2.0-classic/.github/media/releases/v1.2.0-classic-shrubs-after.png">
+					<img src="images/generals-modernized/foliage-after.jpg" width="980" height="551" alt="A patch of dry grass and leafy shrubs in Modernized 1.2.0." loading="lazy" decoding="async">
+					<span>After</span>
+				</a>
+			</div>
+			<figcaption class="caption">The same patch of ground before and after the foliage changes in 1.2.0.</figcaption>
+		</figure>
+		<p>I’m releasing builds for <strong>Windows x64 and Linux x86-64</strong> because those are the platforms I can test. <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/blob/v1.2.0-classic/PORTING.md">Some Direct3D code remains</a> for Windows on ARM. I’ve deliberately left it alone until I can get my hands on the hardware. The Mac version already uses SDL3 and Metal, but I need access to a Mac to test it myself. Android interests me, too. I haven’t committed to a release for any of those platforms.</p>
+		<p>For now, I’ll be fixing graphics bugs and improving the importer so the launcher can handle more types of mods. If a mod you play doesn’t work, <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/issues">tell me which version you tried and what went wrong</a>. If you can point me to a particular mission, map or save where it happens, even better.</p>
+		<p class="pull">So much for waiting for somebody else to finish it.</p>
+
+		<h2 id="download-and-play">Download and play</h2>
+		<p>You’ll need your own copies of <strong>Command &amp; Conquer: Generals</strong> and <strong>Zero Hour</strong>, plus a Vulkan-capable GPU and driver. Modernized can find Steam, EA app and original CD installations.</p>
+		<p>On <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized#windows-x64">Windows</a>, run <code>GeneralsModernized.exe</code>.</p>
+		<p>On <a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized#linux-x86_64">Linux</a>, make the AppImage executable and run it. Distribution packages and portable builds are also available.</p>
+		<p>Both the original and modern graphics settings work with the centered and split widescreen layouts. To try the modern effects, turn off <strong>Original Graphics</strong> under <strong>Options → Graphics</strong> and restart.</p>
+		<p class="resources">
+			<a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized/releases/latest">Latest release</a> ·
+			<a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized#download">Setup guide</a> ·
+			<a href="https://www.moddb.com/mods/command-conquer-generals-modernized/news/introducing-generals-modernized-for-windows-and-linux">Graphics and HUD</a> ·
+			<a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized#tested-mods">Tested mods</a> ·
+			<a href="https://github.com/Shin-Aska/Command-and-Conquer-Generals-Modernized#credits">Credits</a>
+		</p>
+		<p class="back"><a href="project.html#generals-modernized">More projects</a></p>
+	</main>
+</body>
+
+</html>
