@@ -1,34 +1,61 @@
-* {box-sizing: border-box;}
-
 .img-comp-container {
+  --split: 50%;
   position: relative;
-  display: block;
-  height: 400px; /*should be the same height as the images*/
-  margin-left: auto;
-  margin-right: auto;
+  height: auto !important; /* Some articles set a fixed desktop height inline. */
+  aspect-ratio: 16 / 9;
+  margin-bottom: 1em;
+}
+
+.img-comp-ew {
+  aspect-ratio: 1059 / 758;
 }
 
 .img-comp-img {
   position: absolute;
-  width: auto;
-  height: auto;
-  overflow: hidden;
+  inset: 0;
 }
 
-.img-comp-img img {
+.img-comp-overlay,
+.img-comp-container > .img-comp-slider {
+  transition-property: none;
+}
+
+#content .img-comp-img img {
   display: block;
-  vertical-align: middle;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+/* Clip the full-size image so dragging never changes its scale. */
+.img-comp-overlay {
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
 }
 
 .img-comp-slider {
-  position: absolute;
-  z-index: 9;
-  cursor: ew-resize;
-  /*set the appearance of the slider:*/
   width: 40px;
   height: 40px;
   background-color: #2196F3;
   opacity: 0.7;
   border-radius: 50%;
   border: 5px solid #1c4ab7;
+}
+
+.img-comp-container > .img-comp-slider {
+  position: absolute;
+  top: 50%;
+  left: var(--split);
+  transform: translate(-50%, -50%);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+@media (max-width: 600px) {
+  .img-comp-slider {
+    width: 28px;
+    height: 28px;
+    border-width: 3px;
+  }
 }
