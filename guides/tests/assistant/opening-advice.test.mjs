@@ -22,7 +22,10 @@ for (const [game, pattern] of Object.entries({
     const chat = make(game);
     for (const prompt of ['Where do I start?', "I'm new here, what should I do first?",
         "I'm a first-time player. Where should I begin?", 'I just installed the game. What should I do first?',
-        "I'm new—what should I do first?"]) {
+        "I'm new—what should I do first?", 'Where do I even start?', 'I’m totally new. Where do I start?',
+        'How do I get started from scratch?', 'I’ve never played this before. What should I do first?',
+        'I’m new; where do I start?', 'What should a newbie do first?',
+        'What are some good first steps?', 'Where would you begin on a first playthrough?']) {
         const reply = await chat.answerAsync(prompt);
         assert.equal(reply.routeOrigin, 'opening-advice', reply.text);
         assert.match(reply.text, pattern);
@@ -36,10 +39,14 @@ for (const [game, pattern] of Object.entries({
 test('a high similarity cannot override specific requests or an unrelated selection', async () => {
     const chat = make('ultima5');
     for (const prompt of ['Where is Yew?', 'Where is Castle Britannia?', 'Where do I start the Shrine of Honesty quest?',
-        'Where do I start without Shamino?', 'How do I start without Shamino?', 'What do I do next?', 'How do I start it?']) {
+        'Where do I start without Shamino?', 'How do I start without Shamino?', 'What do I do next?', 'How do I start it?',
+        'I’m new; where do I start in Yew?', 'How do I start from scratch without Shamino?',
+        'I’ve never played this before. Where is Castle Britannia?', 'How do I start a bakery?']) {
         chat.resetTopic();
         assert.notEqual((await chat.answerAsync(prompt)).routeOrigin, 'opening-advice');
     }
+    const campaign = await make('starcraft').answerAsync('How do I start the StarCraft campaign?');
+    assert.notEqual(campaign.routeOrigin, 'opening-advice');
     const selected = await make('ultima7').answerAsync('Where do I start?', {entityIds:['ultima7:quest:infiltrating-the-fellowship']});
     assert.notEqual(selected.routeOrigin, 'opening-advice');
 });

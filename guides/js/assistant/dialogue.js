@@ -48,11 +48,12 @@ const openings = {
 
 // Restrict semantic matching to short, unqualified requests. A named place,
 // quest, item, edition or constraint must still reach normal source routing.
-const openingWords = new Set(("a am an any advice as at begin beginner beginners beginning brand can could do for first game get getting go installed " +
+const openingWords = new Set(("a am an any advice are as at begin beginner beginners beginning brand can could do for first game get getting go installed " +
     "help here how i i'm im in is just me my new now of out play player playing please should some start started starting steps " +
-    "the this time tips to way what what's where with would you").split(' '));
+    "the this time tips to way what what's where with would you even really actually tip step players").split(' '));
 const openingExamples = ['Where should I start?', 'What do I do first?', 'I just started playing.', 'Any beginner tips?',
-    'I just installed the game. What should I do first?'];
+    'I just installed the game. What should I do first?', 'How can a new player get started?',
+    'Any advice for my first playthrough?'];
 
 async function openingAdvice(text, knowledge, options, encode) {
     const opening = openings[knowledge.gameId];
@@ -60,9 +61,20 @@ async function openingAdvice(text, knowledge, options, encode) {
     const [id, excerpt, initialContext] = opening;
     const context = options.entityIds?.[0] || options.contextId;
     if (options.entityIds?.length > 1 || !['default', 'general', initialContext].includes(context)) return null;
-    const query = text.trim().toLowerCase().replaceAll('’', "'").replace(/[,.!?—–-]/g, ' ').trim();
-    const words = query.split(/\s+/);
-    if (words.length > 18 || !words.every(word => openingWords.has(word))
+    // Normalize only generic experience and emphasis for eligibility. Keep
+    // unknown tokens (including names and constraints) and score the original.
+    const query = text.toLowerCase().replaceAll('’', "'").replace(/[,.!?;:—–-]+/g, ' ').trim().replace(/\s+/g, ' ');
+    if (query.split(' ').length > 18) return null;
+    const words = query
+        .replace(/^(?:hi|hello|hey|so|ok|okay) /, '')
+        .replace(/\b(?:i've|i have|i) never played(?: this(?: game)?| the game)?(?: before)?\b/g, 'new player')
+        .replace(/\b(?:totally|completely|entirely|very|absolute|complete) (new|beginner|newbie|novice)\b/g, '$1')
+        .replace(/\b(?:newbies?|novices?|newcomers?|rookies?)\b/g, 'beginner')
+        .replace(/\b(start|starting|started|begin|beginning) from (?:scratch|the beginning)\b/g, '$1')
+        .replace(/\b(?:(?:on|during|for|in) (?:a |my |the )?)?first (?:playthrough|run|session|time|game)\b/g, 'first game')
+        .replace(/\b(?:good|best|basic|useful|helpful|simple) (?=first |beginner |steps?\b|tips?\b|advice\b|way\b)/g, '')
+        .split(' ');
+    if (!words.every(word => openingWords.has(word))
         || !words.some(word => /^(?:begin\w*|start\w*|new|first)$/.test(word))) return null;
     const fact = knowledge.facts.find(item => item.id === id);
     const record = fact && authorize(fact.record, 'direct');
