@@ -48,10 +48,11 @@ const openings = {
 
 // Restrict semantic matching to short, unqualified requests. A named place,
 // quest, item, edition or constraint must still reach normal source routing.
-const openingWords = new Set(("a am an any advice as at begin beginner beginners beginning brand can could do for first game get getting go " +
+const openingWords = new Set(("a am an any advice as at begin beginner beginners beginning brand can could do for first game get getting go installed " +
     "help here how i i'm im in is just me my new now of out play player playing please should some start started starting steps " +
     "the this time tips to way what what's where with would you").split(' '));
-const openingExamples = ['Where should I start?', 'What do I do first?', 'I just started playing.', 'Any beginner tips?'];
+const openingExamples = ['Where should I start?', 'What do I do first?', 'I just started playing.', 'Any beginner tips?',
+    'I just installed the game. What should I do first?'];
 
 async function openingAdvice(text, knowledge, options, encode) {
     const opening = openings[knowledge.gameId];
@@ -59,7 +60,7 @@ async function openingAdvice(text, knowledge, options, encode) {
     const [id, excerpt, initialContext] = opening;
     const context = options.entityIds?.[0] || options.contextId;
     if (options.entityIds?.length > 1 || !['default', 'general', initialContext].includes(context)) return null;
-    const query = text.trim().toLowerCase().replaceAll('’', "'").replace(/[,.!?]/g, ' ').trim();
+    const query = text.trim().toLowerCase().replaceAll('’', "'").replace(/[,.!?—–-]/g, ' ').trim();
     const words = query.split(/\s+/);
     if (words.length > 18 || !words.every(word => openingWords.has(word))
         || !words.some(word => /^(?:begin\w*|start\w*|new|first)$/.test(word))) return null;

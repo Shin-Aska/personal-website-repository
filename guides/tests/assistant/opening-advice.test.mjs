@@ -20,7 +20,9 @@ for (const [game, pattern] of Object.entries({
     alqadim: /Master Sinbar/, starcraft: /Register an account at SCHNAIL/
 })) test(`opening advice cites an early ${game} step`, async () => {
     const chat = make(game);
-    for (const prompt of ['Where do I start?', "I'm new here, what should I do first?"]) {
+    for (const prompt of ['Where do I start?', "I'm new here, what should I do first?",
+        "I'm a first-time player. Where should I begin?", 'I just installed the game. What should I do first?',
+        "I'm new—what should I do first?"]) {
         const reply = await chat.answerAsync(prompt);
         assert.equal(reply.routeOrigin, 'opening-advice', reply.text);
         assert.match(reply.text, pattern);
@@ -34,7 +36,7 @@ for (const [game, pattern] of Object.entries({
 test('a high similarity cannot override specific requests or an unrelated selection', async () => {
     const chat = make('ultima5');
     for (const prompt of ['Where is Yew?', 'Where is Castle Britannia?', 'Where do I start the Shrine of Honesty quest?',
-        'Where do I start without Shamino?', 'What do I do next?', 'How do I start it?']) {
+        'Where do I start without Shamino?', 'How do I start without Shamino?', 'What do I do next?', 'How do I start it?']) {
         chat.resetTopic();
         assert.notEqual((await chat.answerAsync(prompt)).routeOrigin, 'opening-advice');
     }
