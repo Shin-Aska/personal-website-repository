@@ -35,6 +35,76 @@ function untilAborted(work, signal) {
     });
 }
 
+// Only the reviewed opening excerpt is safe here. Never expose the rest of a
+// walkthrough step (which can include a puzzle solution or later reveal).
+const openings = {
+    ultima5: ['party-start', 'Keep Iolo and Shamino while the party is small; heal Shamino before taking road fights.'],
+    ultima6: ['ariana-consent', 'Meet Ariana at the Conservatory and ask for the RUNE.', 'ultima6:quest:act-i-liberating-the-shrines:compassion-britain'],
+    ultima7: ['trinsic-crime-scene', 'Investigate the ritualistic murder in the stables.', 'ultima7:quest:the-trinsic-murders'],
+    albion: ['com-code', 'Talk to Joe, then use the access ladder in the room north of Joe’s', 'toronto-intro'],
+    alqadim: ['ch1_1', 'Speak with Master Sinbar to initiate the trial.', 'alqadim:chapter:1'],
+    starcraft: ['starcraft:knowledge:schnail-identity', '1. Register an account at SCHNAIL (Starcraft Human and AI League)', 'starcraft:general']
+};
+
+// Restrict semantic matching to short, unqualified requests. A named place,
+// quest, item, edition or constraint must still reach normal source routing.
+const openingWords = new Set(("a am an any advice are as at begin beginner beginners beginning brand can could do for first game get getting go installed " +
+    "help here how i i'm im in is just me my new now of out play player playing please should some start started starting steps " +
+    "the this time tips to way what what's where with would you even really actually tip step players").split(' '));
+const openingExamples = ['Where should I start?', 'What do I do first?', 'I just started playing.', 'Any beginner tips?',
+    'I just installed the game. What should I do first?', 'How can a new player get started?',
+    'Any advice for my first playthrough?'];
+
+// A bare rune can match several shrine rewards. Do not let ranking pick
+// a virtue for the player. Named requests and grounded follow-ups stay intact.
+const bareRune = /^(?:(?:i (?:need|want)|where (?:is|can i find)|how (?:do|can) i get) (?:a |the )?rune(?: which (?:one|rune))?|which rune(?: (?:do i need|should i (?:get|use)))?|(?:the )?rune)$/;
+const newGame = /^(?:(?:i'm|i am|im) new(?: here)? )?(?:(?:how|where) (?:do|can|should|would) i |how to |can you help me |i want to )?(?:start|begin|create) (?:a |my |the )?new game(?: please)?$/;
+
+async function openingAdvice(text, knowledge, options, encode, pending) {
+    const opening = openings[knowledge.gameId];
+    if (!opening || text.length > 120) return null;
+    const [id, excerpt, initialContext] = opening;
+    const context = options.entityIds?.[0] || options.contextId;
+    if (options.entityIds?.length > 1 || !['default', 'general', initialContext].includes(context)) return null;
+    // Normalize only generic experience and emphasis for eligibility. Keep
+    // unknown tokens (including names and constraints) and score the original.
+    const query = text.toLowerCase().replaceAll('’', "'").replace(/[,.!?;:—–-]+/g, ' ').trim().replace(/\s+/g, ' ');
+    if (query.split(' ').length > 18) return null;
+    const request = query.replace(/^(?:hi|hello|hey|so|ok|okay) /, '');
+    if (request === 'new game' || newGame.test(request)) {
+        return { decision: 'clarify', pending: 'new-game',
+            text: 'Do you mean the New Game menu or your first steps once you’re playing? Reply “menu” or “first steps”.' };
+    }
+    if (pending === 'new-game' && /^(?:the )?(?:new game |main |start )?menu(?: please)?$/.test(request)) {
+        return { decision: 'decline', text: 'I don’t have verified New Game menu instructions. Once you’re playing, ask “Where do I start?” for a first step.' };
+    }
+    const words = request
+        .replace(/\b(?:i've|i have|i) never played(?: this(?: game)?| the game)?(?: before)?\b/g, 'new player')
+        .replace(/\b(?:totally|completely|entirely|very|absolute|complete) (new|beginner|newbie|novice)\b/g, '$1')
+        .replace(/\b(?:newbies?|novices?|newcomers?|rookies?)\b/g, 'beginner')
+        .replace(/\b(start|starting|started|begin|beginning) from (?:scratch|the beginning)\b/g, '$1')
+        .replace(/\b(?:(?:on|during|for|in) (?:a |my |the )?)?first (?:playthrough|run|session|time|game)\b/g, 'first game')
+        .replace(/\b(?:good|best|basic|useful|helpful|simple) (?=first |beginner |steps?\b|tips?\b|advice\b|way\b)/g, '')
+        .split(' ');
+    if (!words.every(word => openingWords.has(word))
+        || !words.some(word => /^(?:begin\w*|start\w*|new|first)$/.test(word))) return null;
+    const fact = knowledge.facts.find(item => item.id === id);
+    const record = fact && authorize(fact.record, 'direct');
+    if (!record?.source || record.conflict || !record.text.startsWith(excerpt)) return null;
+
+    // The consent-gated MiniLM worker caches normalized vectors. Compare the
+    // raw question (no inferred subject) to a few examples in that same space.
+    const references = pending === 'new-game' ? [...openingExamples, 'First steps'] : openingExamples;
+    const vectors = await untilAborted(Promise.all([text, ...references].map(value =>
+        encode(value, { signal: options.signal }))), options.signal);
+    const [question, ...examples] = vectors;
+    const score = Math.max(...examples.map(example =>
+        example.reduce((sum, value, index) => sum + value * question[index], 0)));
+    if (!(score >= 0.55)) return null;
+    return { decision: 'answer', text: excerpt.endsWith('.') ? excerpt : excerpt + '.', sources: [record.source], recordIds: [record.id],
+        knowledge: { factIds: [fact.id], focusEntityId: null } };
+}
+
 const SUPPORTED = new Set(['identity', 'location', 'use', 'acquisition', 'stats', 'combat', 'prerequisites', 'hint', 'why', 'comparison', 'overview']);
 const aliasIntent = label => label === 'explanation' ? 'identity' : label;
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -880,6 +950,35 @@ export function createConversationAssistant({ assistant, records, gameId = assis
             if(quotation)return quotation;
             const narrative=indexedNarrative(turn,text,options);
             if(narrative)return narrative;
+            if (gameId === 'ultima6' && knowledge) {
+                const question = normalize(text).replace(/[,.!?;:]+/g, ' ').trim().replace(/\s+/g, ' ');
+                if (bareRune.test(question) && (!lastPacket || !knowledgeRouter.inspect().focus || question.includes('which'))) {
+                    clearSourceSlots();
+                    interpreter.resetTopic();
+                    lastPacket = { originalText: text, routeOrigin: 'rune-clarification', pending: 'rune', modelIntent: null };
+                    return finish(turn, result('clarify', 'Which virtue’s rune are you looking for? You can reply with just the virtue’s name.'), lastPacket);
+                }
+                // Expand only a direct answer to our question. The normal
+                // source router must still prove the named lookup.
+                if (lastPacket?.pending === 'rune' && /^(?:compassion|honesty|valor|justice|sacrifice|honor|spirituality|humility)$/.test(question)) {
+                    // Sacrifice is indexed as a performance reward from Selganor.
+                    const verb = question === 'sacrifice' ? 'earn' : 'get';
+                    text = `How do I ${verb} the Rune of ${question}?`;
+                }
+            }
+            if (knowledge && typeof encode === 'function' && (!lastPacket || lastPacket.routeOrigin === 'opening-advice' || lastPacket.routeOrigin === 'opening-clarification')) {
+                let advice;
+                try { advice = await openingAdvice(text, knowledge, options, encode, lastPacket?.pending); }
+                catch { /* An unavailable encoder leaves normal source routing intact. */ }
+                if (!current(turn)) return stale();
+                if (advice) {
+                    clearSourceSlots();
+                    interpreter.resetTopic();
+                    lastPacket = { originalText: text, routeOrigin: advice.decision === 'answer' ? 'opening-advice' : 'opening-clarification',
+                        pending: advice.pending, modelIntent: null };
+                    return finish(turn, result(advice.decision, advice.text, advice), lastPacket);
+                }
+            }
             let packet;
             try { packet = await interpreter.interpret(text, options); }
             catch { packet = { originalText: String(text), status: 'abstain', reason: 'Intent interpretation unavailable.', routeOrigin: 'source-engine', modelIntent: null }; }
