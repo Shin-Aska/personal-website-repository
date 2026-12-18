@@ -75,3 +75,63 @@ test('resetting while the encoder is pending discards the answer', async () => {
     assert.equal((await pending).decision, 'stale');
     assert.deepEqual(chat.getHistory(), []);
 });
+
+test('New Game asks about the menu before offering a cited opening', async () => {
+    const chat = make('ultima5');
+    for (const prompt of ['How do I start a new game?', 'Where can I begin a new game?', 'I’m new. How do I start a new game?']) {
+        chat.resetTopic();
+        const clarify = await chat.answerAsync(prompt);
+        assert.equal(clarify.decision, 'clarify');
+        assert.match(clarify.text, /New Game menu.*first steps/);
+        assert.deepEqual(clarify.sources, []);
+        const answer = await chat.answerAsync('First steps');
+        assert.equal(answer.routeOrigin, 'opening-advice');
+        assert.match(answer.text, /heal Shamino/);
+        assert.ok(answer.sources[0].locator);
+    }
+    await chat.answerAsync('Start a new game');
+    const menu = await chat.answerAsync('The menu');
+    assert.equal(menu.decision, 'decline');
+    assert.match(menu.text, /verified New Game menu instructions/);
+    assert.equal((await chat.answerAsync('Where do I start?')).routeOrigin, 'opening-advice');
+    assert.equal((await chat.answerAsync('I just started a new game. What should I do first?')).routeOrigin, 'opening-advice');
+});
+
+test('New Game clarification neither overrides constraints nor survives topic reset', async () => {
+    const chat = make('ultima5');
+    await chat.answerAsync('How do I start a new game?');
+    assert.notEqual((await chat.answerAsync('How do I start a new game without Shamino?')).routeOrigin, 'opening-advice');
+    chat.resetTopic();
+    await chat.answerAsync('How do I start a new game?');
+    chat.resetTopic();
+    assert.notEqual((await chat.answerAsync('menu')).routeOrigin, 'opening-clarification');
+    const campaign = await make('starcraft').answerAsync('How do I start a new game in the Terran campaign?');
+    assert.doesNotMatch(campaign.routeOrigin, /^opening-/);
+});
+
+test('the Ultima VI Seer asks for the missing virtue and grounds the next reply in its own shrine', async () => {
+    const chat = make('ultima6');
+    const contextId = 'quest:act-i-liberating-the-shrines:compassion-britain';
+    const ask = text => chat.answerAsync(text, { contextId, entityIds: ['ultima6:' + contextId] });
+    for (const [virtue, source] of Object.entries({
+        Compassion: 'ariana-rune', Honesty: 'beyvin-flowers', Valor: 'sherry-rune', Justice: 'justice-rune',
+        Sacrifice: 'selganor-rune', Honor: 'honor-pedestal', Spirituality: 'spirituality-rune', Humility: 'humility-rune'
+    })) {
+        chat.resetTopic();
+        const question = await ask('I need the rune. Which one?');
+        assert.equal(question.decision, 'clarify');
+        assert.match(question.text, /Which virtue/);
+        assert.deepEqual(question.recordIds, []);
+        const answer = await ask(virtue);
+        assert.equal(answer.decision, 'answer', answer.text);
+        assert.ok(answer.recordIds.includes('ultima6:knowledge:' + source), answer.text);
+        assert.ok(answer.sources[0].locator);
+        assert.deepEqual(answer.stateChanges, []);
+        assert.equal(chat.getHistory(contextId).at(-2).text, virtue);
+    }
+    chat.resetTopic();
+    assert.equal((await ask('Where is the rune?')).decision, 'clarify');
+    assert.match((await ask('Where is Ariana?')).text, /Conservatory/);
+    chat.resetTopic();
+    assert.match((await ask('Where is the Rune of Honor?')).text, /pedestal/);
+});
