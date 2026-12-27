@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="420" viewBox="0 0 840 420" role="img" aria-labelledby="kernel-title kernel-desc">
+  <title id="kernel-title">One convolution on a vertical edge</title>
+  <desc id="kernel-desc">Each row contains two pixels at 80 and one pixel at 140. The filter multiplies them by minus one, zero and plus one. Adding all three rows gives 180.</desc>
+  <style>
+    text { fill: #f5f9fe; text-anchor: middle; font: 600 25px "Segoe UI", Arial, sans-serif; }
+    .grid text, .math { font: bold 28px Consolas, monospace; }
+    .grid rect { width: 76px; height: 76px; rx: 5px; }
+    .operator { font-size: 43px; fill: #7ae3d0; }
+    .math { fill: #ffd283; }
+  </style>
+  <defs>
+    <g id="input-row" class="grid">
+      <rect fill="#505050"/><rect x="80" fill="#505050"/><rect x="160" class="right-cell" fill="#8c8c8c"/>
+      <text x="38" y="47">80</text><text x="118" y="47">80</text><text x="198" y="47" class="right-value" style="fill:#080f16">140</text>
+    </g>
+    <g id="kernel-row" class="grid">
+      <rect fill="#593d37"/><rect x="80" fill="#173448"/><rect x="160" fill="#10524e"/>
+      <text x="38" y="47" style="fill:#ffcc9c">−1</text><text x="118" y="47">0</text><text x="198" y="47" style="fill:#90f4db">+1</text>
+    </g>
+  </defs>
+  <rect width="840" height="420" rx="16" fill="#081c2d"/>
+  <text x="151" y="46">Pixel brightness</text>
+  <text x="458" y="46">Filter weights</text>
+  <text x="729" y="46">Response</text>
+  <use href="#input-row" x="33" y="72"/><use href="#input-row" x="33" y="152"/><use href="#input-row" x="33" y="232"/>
+  <text class="operator" x="304" y="203">×</text>
+  <use href="#kernel-row" x="340" y="72"/><use href="#kernel-row" x="340" y="152"/><use href="#kernel-row" x="340" y="232"/>
+  <text class="operator" x="614" y="203">=</text>
+  <circle cx="730" cy="190" r="75" fill="#11354b" stroke="#f9c461" stroke-width="3"/>
+  <text class="response" x="730" y="206" style="font:bold 50px Consolas,monospace;fill:#ffce7a">180</text>
+  <path d="M33 340H807" stroke="#375468" stroke-width="2"/>
+  <text class="math" x="420" y="389">3 × (−80 + 0 + 140) = 180</text>
+</svg>

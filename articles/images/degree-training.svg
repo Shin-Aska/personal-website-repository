@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="548" viewBox="0 0 840 548" role="img" aria-labelledby="title desc">
+  <title id="title">How one 4K recreation becomes a training pair</title>
+  <desc id="desc">A generated study of a game screenshot supplies both a sharp target and a degraded input. The network predicts a reconstruction from the input and a 2× guide. The training loop uses the error to adjust its weights.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #f6f8f5; font-size: 23px; font-weight: 600; }
+      .note { fill: #bfd2df; font-size: 20px; font-weight: 400; }
+      .tag { fill: #f9c461; font: bold 19px Consolas, monospace; letter-spacing: 2px; }
+      .path { fill: none; stroke: #67e2d0; stroke-width: 3.5; stroke-linejoin: round; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto"><path fill="#67e2d0" d="M0 0 8 4 0 8Z"/></marker>
+    <g id="window">
+      <path fill="#8dcfdf" d="M0 0H82V66H0Z"/>
+      <path fill="#327092" d="M0 29H19V12H33V38H51V28H65V6H82V66H0Z"/>
+      <path fill="#204060" d="M0 45H27V21H37V54H45V41H73V27H82V66H0Z"/>
+      <path fill="#ffc779" d="M3 51h6v6H3zm12 0h6v6h-6zm34-6h6v5h-6zm11 0h6v5h-6zm0 11h6v5h-6z"/>
+      <path stroke="#fcf1d7" stroke-width="4" fill="none" d="M0 32H82M41 0V66"/>
+      <path stroke="#071829" stroke-width="3" fill="none" d="M0 0H82V66H0Z"/>
+    </g>
+    <g id="low">
+      <path fill="#8dcfdf" d="M0 0H80V64H0Z"/>
+      <path fill="#367292" d="M0 32H16V16H32V32H48V24H64V8H80V64H0Z"/>
+      <path fill="#224261" d="M0 48H24V24H40V56H48V40H72V24H80V64H0Z"/>
+      <path fill="#d8d9c2" opacity=".8" d="M0 32H80V40H0ZM40 0H48V64H40Z"/>
+      <path fill="#b4a27e" d="M0 48h8v8H0zm16 0h8v8h-8zm32-8h8v8h-8zm16 8h8v8h-8z"/>
+    </g>
+  </defs>
+  <rect width="840" height="548" rx="16" fill="#081c2d"/>
+  <text x="32" y="41" class="tag">TRAINING THE 6× MODEL</text>
+  <use href="#low" x="34" y="72"/>
+  <text x="135" y="100">Game screenshot</text>
+  <text x="135" y="127" class="note">Visual reference</text>
+  <path class="path" d="M334 104H456"/>
+  <text x="395" y="88" text-anchor="middle" class="note">ImageGen</text>
+  <use href="#window" x="483" y="71"/>
+  <text x="585" y="101">4K recreation</text>
+  <text x="585" y="128" class="note">Make two copies</text>
+  <path class="path" d="M523 150V172H211V195"/>
+  <path class="path" d="M523 172H631V195"/>
+  <rect x="30" y="205" width="363" height="115" rx="10" fill="#123a4d"/>
+  <rect x="447" y="205" width="363" height="115" rx="10" fill="#123a4d"/>
+  <use href="#low" x="50" y="231"/>
+  <use href="#window" x="467" y="230"/>
+  <text x="150" y="241">Training input</text>
+  <text x="150" y="270" class="note">Shrink and degrade.</text>
+  <text x="150" y="297" class="note">Build a 2× guide.</text>
+  <text x="569" y="241">Target</text>
+  <text x="569" y="270" class="note">Keep the matching</text>
+  <text x="569" y="297" class="note">high-resolution crop.</text>
+  <path class="path" d="M211 320V362"/>
+  <path class="path" d="M631 320V362"/>
+  <rect x="30" y="371" width="303" height="84" rx="10" fill="#164357" stroke="#67e2d0" stroke-width="2"/>
+  <text x="181" y="407" text-anchor="middle">6× network</text>
+  <text x="181" y="434" text-anchor="middle" class="note">Predict fine detail</text>
+  <path class="path" d="M334 414H495"/>
+  <text x="419" y="399" text-anchor="middle" class="note">Prediction</text>
+  <rect x="505" y="371" width="305" height="84" rx="10" fill="#164357" stroke="#67e2d0" stroke-width="2"/>
+  <text x="657" y="407" text-anchor="middle">Measure the error</text>
+  <text x="657" y="434" text-anchor="middle" class="note">Compare with the target</text>
+  <path class="path" d="M656 456V503H181V466"/>
+  <rect x="262" y="479" width="317" height="48" rx="12" fill="#081c2d"/>
+  <text x="420" y="511" text-anchor="middle" style="fill:#f9c461">Update the weights</text>
+</svg>

@@ -26,7 +26,7 @@
 	<script nonce="<?php echo $token; ?>" src="script/sky.js" type="text/javascript"></script>
 	<script nonce="<?php echo $token; ?>" src="script/sea.js" type="text/javascript"></script>
 	<script nonce="<?php echo $token; ?>" src="script/performance-monitor.js" type="text/javascript"></script>
-    <script nonce="<?php echo $token; ?>" src="script/site.js" type="text/javascript"></script>
+    <script nonce="<?php echo $token; ?>" src="script/site.js?v=a34d2b51184e" type="text/javascript"></script>
 
 	<link href="css/reset.css" rel="stylesheet" type="text/css">
 	<link href="css/animation.css" rel="stylesheet" type="text/css">
@@ -35,6 +35,10 @@
 	<link href="css/site.css" rel="stylesheet" type="text/css">
 	<link href="css/sea-overlay.css" rel="stylesheet" type="text/css">
 	<link href="css/project-showcase.css" rel="stylesheet" type="text/css">
+	<style>
+		/* Keep the full interview screenshot visible in the project details. */
+		.card-modal-image[src="images/degree-ruby.png"] { height: auto; }
+	</style>
 
 	<!-- @@@ -->
 	<title>Skies of the Lost Cause - Projects</title>
@@ -93,6 +97,10 @@
 					<tr>
 						<th>Name</th>
 						<th>Type</th>
+					</tr>
+					<tr id="in-the-1st-degree-enhanced-button">
+						<td><a href="#in-the-1st-degree-enhanced">In the 1st Degree Enhanced</a></td>
+						<td>Game / Source Port</td>
 					</tr>
 					<tr id="generals-modernized-button">
 						<td><a href="#generals-modernized">Command &amp; Conquer Generals Modernized</a></td>
@@ -158,6 +166,17 @@
 				<hr>
 
 				<div id="projects">
+					<div id="in-the-1st-degree-enhanced">
+						<h2>In the 1st Degree Enhanced
+							<a href="in-the-1st-degree-enhanced.html">(Project page)</a>
+							<a href="https://github.com/Shin-Aska/InThe1stDegreeEnhanced/releases/latest" target="_blank" rel="noopener noreferrer">(Download)</a>
+							<a href="https://github.com/Shin-Aska/InThe1stDegreeEnhanced" target="_blank" rel="noopener noreferrer">(GitHub)</a></h2>
+						<img src="images/degree-ruby.png" alt="Ruby in her studio with two questions below the interview and the case file on the right" class="preview center" width="400" height="225" loading="lazy">
+						<p>A native 64-bit player for Broderbund's courtroom game on Windows and Linux.
+							Play from the original English disc images with widescreen layouts and optional video restoration.</p>
+						<p>Status: <abbr title="In active development">Active</abbr></p>
+					</div>
+					<hr>
 					<div id="generals-modernized">
 						<h2>Command &amp; Conquer Generals Modernized
 							<a href="generals-modernized.html">(Project page)</a>

@@ -285,14 +285,14 @@ $( document ).ready(function() {
 	menu.setAttribute("aria-label", "Primary navigation");
 	menu.setAttribute("role", "navigation");
 
-	// Article pages do not have their own top-level menu entry, so keep readers
-	// oriented by treating them as part of the Blogs section.
+	// Project articles share the publisher's headings. Follow their footer back to Projects.
 	if (!menu.querySelector(".is-active") &&
 		(document.getElementById("headingBlog") || document.getElementById("tableContents"))) {
-		var blogLink = document.querySelector('#menu a[href="blog.html"]');
-		if (blogLink) {
-			blogLink.classList.add("is-active");
-			blogLink.setAttribute("aria-current", "page");
+		var projectReturn = document.querySelector('#content h4 > a[href="project.html"]');
+		var sectionLink = menu.querySelector(projectReturn ? 'a[href="project.html"]' : 'a[href="blog.html"]');
+		if (sectionLink) {
+			sectionLink.classList.add("is-active");
+			sectionLink.setAttribute("aria-current", "page");
 		}
 	}
 	document.getElementById("mainLabel").style.display = "none";
